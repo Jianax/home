@@ -6,9 +6,24 @@ export function connectCaptions(video,button){
   const tag=video.querySelector('track[kind="captions"]');
   if(!tag||!button)return;
   const track=tag.track;
+  // Keep the original WebVTT timings and positions intact. Narrow inline players
+  // need a separate line of text because native controls can cover the bottom third.
+  const rail=document.createElement('div');
+  rail.className='clip-text';rail.hidden=true;rail.setAttribute('aria-hidden','true');
+  const parent=video.closest('.player');
+  if(parent)parent.after(rail);else video.after(rail);
+  function place(){
+    const narrow=video.clientWidth>0&&video.clientWidth<=500&&!document.fullscreenElement&&
+      document.pictureInPictureElement!==video&&!video.webkitDisplayingFullscreen;
+    const on=narrow&&tag.readyState===2&&track.mode==='showing'&&video.currentTime>0&&!video.ended;
+    video.classList.toggle('caption-rail',on);rail.hidden=!on;
+    const text=on?Array.from(track.activeCues||[],cue=>cue.getCueAsHTML?.()?.textContent||cue.text).join(' '):'';
+    if(rail.textContent!==text)rail.textContent=text;
+  }
   // Hidden tracks still load cues. Disabled tracks may never fetch WebVTT.
   track.mode=tag.default?'showing':'hidden';
   function sync(){
+    place();
     const on=track.mode==='showing',loaded=tag.readyState===2&&track.cues?.length>0;
     button.disabled=!loaded;
     button.setAttribute('aria-pressed',String(on&&!!loaded));
@@ -17,6 +32,12 @@ export function connectCaptions(video,button){
   }
   button.onclick=()=>{track.mode=track.mode==='showing'?'hidden':'showing';sync()};
   tag.addEventListener('load',sync);tag.addEventListener('error',sync);
+  const observer=new ResizeObserver(()=>{if(video.isConnected)place();else observer.disconnect()});
+  observer.observe(video);
+  track.addEventListener('cuechange',place);
+  for(const name of ['loadedmetadata','playing','ended','seeked','fullscreenchange','enterpictureinpicture','leavepictureinpicture','webkitbeginfullscreen','webkitendfullscreen'])video.addEventListener(name,place);
+  video.addEventListener('error',()=>{observer.disconnect();rail.remove()},{once:true});
+  place();
   video.textTracks.addEventListener('change',sync);
   sync();
 }

@@ -98,7 +98,8 @@ function paint(){
         pick('image','介绍图',imageTypes)+input('alt','替代说明',v?.alt||'',120))+
       (film?'<label>片中版本号（如有）<input id="source-edition" inputmode="decimal" maxlength="14" placeholder="仅填写片中确实显示的版本号"></label>'+
         '<label class="check-line"><input type="checkbox" id="captions-default" '+(v?.captionsDefault===false?'':'checked')+'> 默认显示外挂中文字幕</label>'+
-        txt('原片已有字幕时建议关闭。仍会加载中文字幕供核对，可在播放时手动开启。'):'')+
+        txt('原片已有字幕时建议关闭。仍会加载中文字幕供核对，可在播放时手动开启。')+
+        bar(action('local','仅本机试播'))+'<span id="local-warning" class="form-help" role="status"></span>':'')+
       '<label>可见范围<select id="visibility">'+opt('public','公开')+(info.restricted?opt('members','仅该模块授权成员',v?.scope==='members'):'')+'</select></label>'+
       '<label class="check-line"><input required id="licensed" type="checkbox"> 已核对展示许可、适用范围及隐私信息</label>'+
       '<progress id="upload-progress" hidden max="1"></progress><span id="upload-notice" role="status"></span>'+
@@ -107,8 +108,57 @@ function paint(){
     payload=()=>collect(film);
   }
   f.insertAdjacentHTML('beforeend',alertBox+bar(submit(kind==='listing'?v?'预览撤下':'预览恢复':kind==='film'?'上传并试播':kind==='picture'?'上传并预览':'预览变更')));
+  if(kind==='film'){
+    const check=()=>{
+      const issue=fileCheck();
+      $('#local-warning').textContent=issue||'试播只在当前浏览器读取文件。发布前仍需按展示范围核验。';
+      f.querySelector('button[type=submit]').disabled=!!issue;
+    };
+    for(const key of ['video','poster','captions','source-edition'])$('#'+key).addEventListener('input',check);
+    bind('local',localTrial,f);check();
+  }
   f.onsubmit=safe(async()=>prepare(await payload()));
   for(const r of info.history[item.key])bind('revert-'+r.revision,()=>prepare(undefined,r.revision));
+}
+function sourceEdition(){return $('#source-edition').value.trim().replace(/^v/i,'')}
+function fileCheck(){
+  const source=sourceEdition();
+  if(source&&!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(source))return '请核对片中版本号。';
+  if(source&&!info.edition.startsWith('page-')&&source!==info.edition)return '片中版本与当前版本不一致，仅可本机试播。';
+  if(['video','poster','captions'].some(k=>$('#'+k).files[0]?.size>info.mediaLimit))return '文件超过单次上传上限，仍可本机试播。';
+  return '';
+}
+function localTrial(){
+  const files=['video','poster','captions'].map(k=>$('#'+k).files[0]);
+  if(files.some(x=>!x))throw Object.assign(Error('请选择影片、封面和中文字幕。'),{status:400});
+  const [src,cover,subs]=[files[0],files[1],new Blob([files[2]],{type:'text/vtt'})].map(file=>URL.createObjectURL(file));
+  const on=$('#captions-default').checked;
+  const source=sourceEdition(),issue=fileCheck();
+  dialog('仅本机试播','<div class="editor-preview">'+txt(info.name+(source?' · 片中 v'+source:'')+' · 未上传')+
+    (issue?'<p class="form-error">'+esc(issue)+'</p>':'')+
+    '<video controls playsinline class="inspect-media" id="local-trial" preload="metadata" poster="'+cover+'" src="'+src+'">'+trackMarkup(subs,on)+'</video>'+
+    captionButton()+'<p id="local-status" class="form-help" role="status">请播放片段并核对封面、声音和字幕。</p>'+
+    bar(action('cancel','返回编辑'))+'</div>',true);
+  const video=$('#local-trial'),status=$('#local-status'),tag=video.querySelector('track'),poster=new Image();
+  let played=false,failed=false;
+  const fail=()=>{failed=true;status.textContent='部分文件无法读取，请返回编辑重新选择。'};
+  const update=()=>{
+    if(!video.isConnected||failed)return;
+    if(tag.readyState===2&&!tag.track.cues?.length){fail();return}
+    if(!played||!poster.naturalWidth||tag.readyState!==2||!video.videoWidth)return;
+    const cues=tag.track.cues;
+    if(!cues?.length||cues[cues.length-1].endTime>video.duration+.1){fail();return}
+    status.textContent='本机试播通过 · '+Math.round(video.duration)+' 秒 · '+cues.length+' 条字幕。尚未上传或发布。';
+  };
+  video.ontimeupdate=()=>{if(video.played.length&&video.played.end(0)-video.played.start(0)>.2)played=true;update()};
+  tag.onload=poster.onload=update;video.onerror=poster.onerror=tag.onerror=fail;
+  connectCaptions(video,sheet.querySelector('.clip-cc'));
+  poster.src=cover;
+  bind('cancel',closeSheet,sheet);
+  sheet.addEventListener('close',()=>{
+    video.pause();video.remove();video.removeAttribute('src');video.load();
+    for(const ref of [src,cover,subs])URL.revokeObjectURL(ref);
+  },{once:true});
 }
 function upload(file,part,scope,onProgress){
   return new Promise((ok,no)=>{
@@ -133,11 +183,12 @@ async function duration(file){
 }
 const completed=new WeakMap();
 async function collect(film){
+  if(film&&fileCheck())throw Object.assign(Error(fileCheck()),{status:422});
   const scope=$('#visibility').value,p=$('#upload-progress'),message=$('#upload-notice');
   const names=film?['video','poster','captions']:['image'];
   const files=names.map(id=>$('#'+id).files[0]);
   const result=film?{scope,appliesTo:info.edition,captionsDefault:$('#captions-default').checked,
-    sourceEdition:$('#source-edition').value.trim().replace(/^v/i,''),duration:await duration(files[0])}:{scope,alt:$('#alt').value};
+    sourceEdition:sourceEdition(),duration:await duration(files[0])}:{scope,alt:$('#alt').value};
   p.hidden=false;p.value=0;
   for(const [i,file] of files.entries()){
     const part=names[i],match=completed.get(file);

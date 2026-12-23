@@ -8,6 +8,8 @@
 .clip-cc:disabled{cursor:default}
 .clip-cc:not(:disabled):hover{color:var(--main);text-decoration:underline}
 .player video::cue{background:rgba(4,13,19,.86);color:#fff}
+video.caption-rail:not(:fullscreen)::cue{font-size:0;color:transparent;background:transparent;text-shadow:none}
+.clip-text{min-height:2.8em;margin:9px 0 2px;font-size:14px;line-height:1.5;text-align:center;color:var(--ink);text-wrap:balance;white-space:pre-line;overflow-wrap:anywhere}
 .launch{grid-template-columns:minmax(0,1fr)}
 .launch :is(.exhibit,#stage,.slide,.rack,.choices){min-width:0}
 .choices{max-width:100%}
