@@ -50,10 +50,15 @@ for(const path of ['/','/catalog','/modules/review','/modules/linxu']){
  assert.match(r.headers.get('cache-control'),/\bno-transform\b/,'Unmodified portal HTML is required by the first-party script policy');
  assert.match(r.headers.get('content-security-policy'),/script-src 'self';/);
  const html=await r.text();assert.ok(html.includes('data-theme="dark"'));assert.ok(html.includes(version));
- assert.match(html,/<link rel="preload" as="image" href="\/v2\/assets\/wordmark.png"/);
+ assert.ok(html.includes('rel="preload" as="image" href="/v2/assets/wordmark.png?v='+version+'"'));
+ assert.ok(html.includes('/v2/app.js?v='+version));
+ assert.ok(html.includes('/home/layout.css?v='+version));
  assert.ok(html.indexOf('theme-head.js')<html.indexOf('rel="stylesheet"'));
 }
 for(const name of paths) assert.equal((await get('/v2/'+name)).status,200,name);
+for(const source of ['v2/app.js','v2/media.js','private/panel.js','modules/review/detail.js']){
+  assert.ok(read(source).includes('ui.js?v='+version),source);
+}
 for(const path of ['/missing','/modules/missing','/api/portal/admin','/api/portal/download/review','/admin','/media/clinical/local.mp4','/server/products.mjs','/_worker.js','/v2/admin.js'])assert.equal((await get(path)).status,404,path);
 const api=await(await get('/api/portal/catalog')).json();
 assert.equal(api.items.length,8);

@@ -9,7 +9,8 @@ body.scrolled:not(.inside) #mast{background:#f6fcfc;transition:none}
 body.reading #motion{display:none}
 body.reading #light{opacity:0}
 body.reading .atmosphere{background:var(--canvas,#f6fbfc)}
-.head-inner nav .tv{display:flex!important;place-content:center;width:44px;height:44px;min-width:40px;border-radius:50%;margin-inline:-6px}
+.head-inner nav .tv{display:inline-grid!important;place-items:center;flex:none;gap:0;width:40px;height:40px;min-width:0;line-height:0;font-size:0;border-radius:50%;margin-inline:-4px}
+.head-inner nav .tv>:not(svg){display:none!important}
 .head-inner nav .tv .glyph{width:22px;height:22px}
 .head-inner nav .tv:hover{background:var(--active)}
 .head-inner nav .apply{min-width:74px;min-height:41px;padding:8px 20px;max-width:160px}

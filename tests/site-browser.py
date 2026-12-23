@@ -50,6 +50,14 @@ def check(args):
         dark()
         assert tab.locator('.logo').count()==1
         expect(tab.locator('nav .tv')).to_have_text('')
+        def tv_icon(page):
+            link=page.get_by_role('link',name='JCLAW TV',exact=True)
+            expect(link).to_be_visible()
+            expect(link).to_have_attribute('href','/tv/')
+            assert link.evaluate("""e=>e.childNodes.length===1 && e.firstElementChild?.tagName==='svg'
+               && !e.title && !e.textContent.trim() && getComputedStyle(e).columnGap==='0px'
+               && e.getBoundingClientRect().width<=44 && e.firstElementChild.getBoundingClientRect().width>=16""")
+        tv_icon(tab)
         expect(tab.locator('nav .apply')).to_have_text('申请')
         expect(tab.locator('#more')).to_have_attribute('data-loaded','clinical')
         tab.locator('.logotype').evaluate('img=>img.decode()')
@@ -215,6 +223,7 @@ def check(args):
         tab.goto(base+'/');home_name('clinical')
         tab.set_viewport_size({'width':390,'height':844})
         tab.wait_for_timeout(350)
+        tv_icon(tab)
         assert tab.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         shot('mobile-smoke')
         for blocked in (False,True):
@@ -230,7 +239,7 @@ def check(args):
         isolated=retry_context.new_page()
         isolated.set_default_timeout(7000)
         isolated.on('pageerror',lambda e:errors.append(str(e)))
-        path='**/modules/workbench/detail.js'
+        path='**/modules/workbench/detail.js*'
         isolated.route(path,lambda route:route.abort('failed'))
         isolated.goto(base+'/')
         isolated.locator('.choices button[data-slide=workbench]').click()

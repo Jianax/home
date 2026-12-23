@@ -1,4 +1,4 @@
-import {$,S,esc,icon,button,renderAction} from './ui.js';
+import {$,S,esc,icon,button,renderAction,assetQuery} from './ui.js';
 import {visual,wirePlayer} from './media.js';
 
 let sequence=0;
@@ -6,7 +6,7 @@ const attempts=new Map();
 async function moduleCode(id){
   const step=attempts.get(id)||0;
   // Browsers retain failed dynamic imports for the lifetime of the document.
-  try{return await import(moduleBase(id)+'detail.js'+(step?'?retry='+step:''))}
+  try{return await import(moduleBase(id)+'detail.js'+assetQuery+(step?(assetQuery?'&':'?')+'retry='+step:''))}
   catch(error){attempts.set(id,step+1);throw error}
 }
 export function clearProduct(){
@@ -15,7 +15,7 @@ export function clearProduct(){
 }
 const moduleBase=id=>'/modules/'+encodeURIComponent(id)+'/';
 function stylesheet(id){
-  const path=moduleBase(id)+'style.css';
+  const path=moduleBase(id)+'style.css'+assetQuery;
   const link=document.createElement('link');
   link.rel='stylesheet';link.href=path;link.dataset.module=id;
   const ready=new Promise((resolve,reject)=>{link.onload=resolve;link.onerror=reject});

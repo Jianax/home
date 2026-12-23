@@ -13,7 +13,14 @@ if(!/^[0-9a-f]{40}$/.test(revision))throw Error('Build requires a known commit')
 const pkg=new Map();
 function stage(src,dest,transform){
   const data=readFileSync(join(base,src));
-  pkg.set(dest,transform?Buffer.from(transform(data.toString('utf8'))):data);
+  let payload=transform?Buffer.from(transform(data.toString('utf8'))):data;
+  // Every public JS entry and all its imports use one revision so the browser never mixes module graphs.
+  if(dest==='index.html'){
+    payload=Buffer.from(payload.toString().replace(/((?:href|src)="\/(?:home|v2)\/[^"?]+)"/g,'$1?v='+revision+'"'));
+  }else if(/^(v2|private|modules)\/.+\.js$/.test(dest)){
+    payload=Buffer.from(payload.toString().replace(/((?:from\s+|import\()(['"])[^'"]+\.js)\2/g,'$1?v='+revision+'$2'));
+  }
+  pkg.set(dest,payload);
 }
 stage('portal/v2/public/index.html','index.html',text=>text.replace('<head>','<head>\n<meta name="jclaw-revision" content="'+revision+'">'));
 stage('dist/index.html','tv/index.html',html=>{

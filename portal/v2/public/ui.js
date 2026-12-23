@@ -37,10 +37,11 @@ export const label=id=>{
   const p=S.items[id];
   return p.status==='planned'?'待上线':p.status==='open'?'访客可用':p.authorized?'已授权':p.id==='review'?'需授权':'授权使用';
 };
-export const art=id=>'<img class="product-icon" src="/v2/assets/'+encodeURIComponent(id)+'.svg" alt="">';
+export const assetQuery=new URL(import.meta.url).search;
+export const art=id=>'<img class="product-icon" src="/v2/assets/'+encodeURIComponent(id)+'.svg'+assetQuery+'" alt="">';
 export const ext=(url,title,cls='')=>'<a class="'+cls+'" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+icon('exit')+'</a>';
 export const button=(op,txt,cls='')=>'<button type="button" class="'+cls+'" data-do="'+esc(op)+'">'+txt+'</button>';
-export const shortLogo='<img class="logotype" src="/v2/assets/wordmark.png" alt="jclaw"><span class="endorsement">powered by <b>pharmaxi</b></span>';
+export const shortLogo='<img class="logotype" src="/v2/assets/wordmark.png'+assetQuery+'" alt="jclaw"><span class="endorsement">powered by <b>pharmaxi</b></span>';
 export const seconds=n=>[Math.floor(n/60),Math.floor(n%60)].map(v=>String(v).padStart(2,'0')).join(':');
 let noticeTimer;
 export function tip(s){const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>t.hidden=true,3400)}
@@ -73,7 +74,7 @@ export function mast(kind){
   header.innerHTML='<div class="shell head-inner"><a class="logo" href="#home/'+S.current+'" aria-label="jclaw 首页">'+shortLogo+'</a>'+
   button('back',icon('left')+'<span>'+back+'</span>','head-return')+
   '<nav aria-label="主导航"><button type="button" class="search" data-do="search" aria-label="搜索产品">'+icon('search')+'<span>搜索产品</span><kbd>Ctrl K</kbd></button>'+
-  '<a href="/tv/" class="tv" aria-label="JCLAW TV" title="JCLAW TV">'+icon('tv')+'</a>'+
+  '<a href="/tv/" class="tv" aria-label="JCLAW TV">'+icon('tv')+'</a>'+
   '<button id="theme" aria-label="切换主题" data-do="theme"></button>'+
   '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name||'申请')+'</span></button></nav></div>';
   header.classList.toggle('interior',!home);theme();
