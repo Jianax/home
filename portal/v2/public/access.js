@@ -12,6 +12,17 @@ const privacy=()=>note('站长可见登录、权限、操作结果、最近活�
 const address=(name='',emailOnly=true)=>'<label>邮箱<input id="username" type="'+(emailOnly?'email':'text')+'" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" maxlength="254" required value="'+esc(name)+'"></label>';
 const error=message=>Object.assign(new Error(message),{status:400});
 const minimum=()=>S.passwordMinimum?'密码至少需要 '+S.passwordMinimum+' 个字符。':'';
+// Only held for this request. No account secret or derived key is persisted in the browser.
+async function prepare(name,password){
+  const email=name.trim().toLowerCase();
+  if(!email.includes('@'))return undefined;
+  if(!globalThis.crypto?.subtle)throw error('请在系统浏览器中打开正式站的安全链接。');
+  const encode=new TextEncoder();
+  const key=await crypto.subtle.importKey('raw',encode.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,
+    salt:encode.encode('jclaw.top:mail:v2:'+email)},key,256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
 function checkNewPassword(next){
   if(next!==$('#again').value)throw error('两次输入的新密码不同');
   if(S.passwordMinimum&&[...next].length<S.passwordMinimum)throw error(minimum());
@@ -28,7 +39,8 @@ export function login(kind='normal',name=''){
   bind('help',()=>recovery($('#username').value));
   f.onsubmit=safe(async()=>{
     const username=$('#username').value.trim();
-    const data=await request('login',{username,password:$('#password').value});
+    const password=$('#password').value;
+    const data=await request('login',{username,password,prepared:await prepare(username,password)});
     f.reset();
     if(data.changeRequired){S.user={name:username,changeRequired:true};return change(true)}
     expire();
@@ -90,7 +102,7 @@ export function setPassword(purpose,proof,name=''){
   f.onsubmit=safe(async()=>{
     const username=$('#username').value.trim(),next=$('#next').value;
     checkNewPassword(next);
-    await request('set-password',{username,next,purpose,proof});
+    await request('set-password',{username,next,purpose,proof,preparedNext:await prepare(username,next)});
     proof='';f.reset();clearDrafts();
     if(S.user){history.replaceState(null,'','/#login');expire();return}
     login('normal',username);
@@ -108,7 +120,9 @@ export function change(first=false){
   f.onsubmit=safe(async()=>{
     const next=$('#next').value;
     checkNewPassword(next);
-    await request('password',{current:$('#current').value,next});
+    const current=$('#current').value;
+    const [preparedCurrent,preparedNext]=await Promise.all([prepare(name,current),prepare(name,next)]);
+    await request('password',{current,next,preparedCurrent,preparedNext});
     f.reset();clearDrafts();S.user=null;
     $('#mast .apply').textContent='申请';
     login('normal',name);

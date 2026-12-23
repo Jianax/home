@@ -1,5 +1,5 @@
 import {sql,rows,one,batch,gate,check,need,json,event,uuid,Problem} from './base.mjs';
-import {validPassword,credentials,username,generate,digest,emailAddress,emailDigest} from './credentials.mjs';
+import {validPassword,credentials,username,generate,digest,emailAddress,emailDigest,emailCredentials,requirePrepared} from './credentials.mjs';
 
 const sessionName='__Host-jclaw';
 const cookie=(value,seconds)=>sessionName+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+seconds;
@@ -42,8 +42,9 @@ export async function login(ctx,body){
   const name=username(body.username);
   await throttle(ctx,'client:'+(request.headers.get('CF-Connecting-IP')||'local'),80);
   await throttle(ctx,'user:'+name,16);
+  if(name.includes('@'))requirePrepared(body.prepared);
   const user=await one(db,'SELECT * FROM accounts WHERE username=?',name);
-  const ok=await validPassword(body.password,user);
+  const ok=await validPassword(body.password,user,body.prepared);
   const limited=user?.status==='pending';
   const proof=limited&&typeof body.proof==='string'&&body.proof.length===43?await digest(body.proof):'';
   const activeProof=limited&&!!proof&&await one(db,'SELECT 1 FROM activations WHERE user_id=? AND digest=? AND used IS NULL AND expires>?',user.id,proof,Date.now());
@@ -91,8 +92,8 @@ export async function setEmailPassword(ctx,body){
   need(user,400,error);
   need(!ctx.auth||ctx.auth.id===user.id,409,'请先退出当前登录的其他账号。');
   need(typeof body.next==='string'&&body.next.trim().toLowerCase()!==name&&body.next!==body.proof,400,'请使用独立的个人密码');
-  const next=await credentials(body.next);
-  if(status==='active')need(!await validPassword(body.next,user),400,'请使用不同的新密码');
+  const next=await emailCredentials(body.next,body.preparedNext);
+  if(status==='active')need(!await validPassword(body.next,user,body.preparedNext),400,'请使用不同的新密码');
   const now=Date.now();
   await batch(db,[
     gate(db,`EXISTS(SELECT 1 FROM accounts a JOIN activations v ON a.id=v.user_id
@@ -118,9 +119,9 @@ export async function password(ctx,body){
   need(a,401,'登录已过期');
   await throttle(ctx,'password:'+a.id,10);
   const user=await one(db,'SELECT * FROM accounts WHERE id=?',a.id);
-  need(await validPassword(body.current,user),400,'当前密码不正确');
+  need(await validPassword(body.current,user,body.preparedCurrent),400,'当前密码不正确');
   need(body.current!==body.next&&body.next!==a.username,400,'请使用不同的个人密码');
-  const next=await credentials(body.next);
+  const next=a.username.includes('@')?await emailCredentials(body.next,body.preparedNext):await credentials(body.next);
   const now=Date.now();
   await batch(db,[
     gate(db,`EXISTS(SELECT 1 FROM sessions s JOIN accounts a ON a.id=s.user_id

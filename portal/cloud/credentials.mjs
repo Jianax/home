@@ -23,6 +23,10 @@ export function emailAddress(value){
   return text.toLowerCase();
 }
 const COST=600000;
+// Email accounts use browser PBKDF2-SHA256 (600,000) followed by an independent,
+// randomly salted verification step sized for the edge runtime. Never store the browser output.
+const EDGE_COST=10000;
+const EMAIL_V2='mail2:';
 export const minimumPasswordLength=8;
 // No temporary password is created or delivered for mailbox invitations.
 export const lockedAccount=()=>({salt:generate(),verifier:generate(),cost:COST});
@@ -39,16 +43,40 @@ async function derive(password,salt,cost){
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:from64(salt),iterations:cost,hash:'SHA-256'},key,256);
   return new Uint8Array(bits);
 }
-export async function credentials(value,initial=false){
+function validate(value,initial){
   need(typeof value==='string'&&value.trim().length>0&&value.length<=256,400,'请填写有效口令');
   if(!initial)need([...value].length>=minimumPasswordLength,400,'个人密码至少需要 '+minimumPasswordLength+' 个字符');
+}
+export async function credentials(value,initial=false){
+  validate(value,initial);
   const salt=generate();
   return {salt,cost:COST,verifier:to64(await derive(value,salt,COST))};
 }
-export async function validPassword(value,account){
+export function requirePrepared(prepared){
+  need(typeof prepared==='string'&&/^[-_a-zA-Z0-9]{43}$/.test(prepared),409,'登录页面已更新，请重新打开页面或邮件中的原链接。');
+}
+function combined(value,prepared){
+  requirePrepared(prepared);
+  // The original input remains subject to server-side length checks. Neither input suffices by itself.
+  return JSON.stringify([value,prepared]);
+}
+export async function emailCredentials(value,prepared){
+  validate(value,false);
+  const salt=generate();
+  const verifier=await derive(combined(value,prepared),salt,EDGE_COST);
+  return {salt:EMAIL_V2+salt,cost:EDGE_COST,verifier:to64(verifier)};
+}
+export async function validPassword(value,account,prepared){
   need(typeof value==='string'&&value.length>0&&value.length<=256);
-  const derived=await derive(value,account?.salt||generate(),account?.cost||COST);
-  return timingSafeEqual(derived,from64(account?.verifier||generate()))&&!!account;
+  if(!account||(account.status==='pending'&&account.username?.includes('@'))){
+    await derive(value,generate(),EDGE_COST);
+    return false;
+  }
+  const modern=account.salt.startsWith(EMAIL_V2);
+  const derived=modern
+    ?await derive(combined(value,prepared),account.salt.slice(EMAIL_V2.length),account.cost)
+    :await derive(value,account.salt,account.cost);
+  return timingSafeEqual(derived,from64(account.verifier));
 }
 export async function invitation(){
   const proof=generate();
