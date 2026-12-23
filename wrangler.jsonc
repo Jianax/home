@@ -3,8 +3,50 @@
   "name": "jclaw-home",
   "pages_build_output_dir": "./release/pages",
   "compatibility_date": "2026-09-17",
-  "compatibility_flags": ["nodejs_compat"],
-  "kv_namespaces": [
-    { "binding": "SITE_CONFIG", "id": "25ee2d486a774137838f98f9ad3ccd5f" }
-  ]
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "kv_namespaces": [],
+  "d1_databases": [],
+  "r2_buckets": [],
+  "vars": {
+    "PORTAL_READY": "0"
+  },
+  "env": {
+    "preview": {
+      "kv_namespaces": [],
+      "d1_databases": [],
+      "r2_buckets": [],
+      "vars": {
+        "PORTAL_READY": "0"
+      }
+    },
+    "production": {
+      "kv_namespaces": [
+        {
+          "binding": "SITE_CONFIG",
+          "id": "25ee2d486a774137838f98f9ad3ccd5f"
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "PORTAL_DB",
+          "database_name": "jclaw-portal",
+          "database_id": "3f5a8e49-b88f-4ac2-97c0-84b3dcc167ac",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "PORTAL_FILES",
+          "bucket_name": "jclaw-portal-files"
+        }
+      ],
+      "vars": {
+        "PORTAL_EVENT_DAYS": "30",
+        "PORTAL_MEDIA_LIMIT": "94371840",
+        "PORTAL_READY": "0"
+      }
+    }
+  }
 }
