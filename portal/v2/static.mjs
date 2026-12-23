@@ -1,4 +1,6 @@
 import {order} from './products.mjs';
+export const moduleFiles=order.flatMap(id=>['detail.js','style.css'].map(part=>'modules/'+id+'/'+part));
+export const extras=['home/layout.css',...moduleFiles];
 export const paths = [
  'theme-head.js','app.js','light.js','story.js','catalog.js','account.js','directory.js','media.js','ui.js',
  'core.css','story.css','theme.css','portal.css','assets/wordmark.png',...order.map(id=>'assets/'+id+'.svg')

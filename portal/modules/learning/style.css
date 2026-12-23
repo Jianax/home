@@ -1,0 +1,8 @@
+.lesson{padding:10vh 0}
+.lesson h2{margin:16px 0 42px;max-width:18em}
+.lesson-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:6%;align-items:center}
+.lesson-grid p{line-height:1.9;color:var(--muted);font-size:17px}
+.lesson-grid button{margin-top:24px}
+.lesson-grid small{color:var(--main);font-size:14px}
+.lesson-grid h3{font-size:23px;margin:14px 0}
+@media(max-width:800px){.lesson-grid{grid-template-columns:1fr;gap:24px}.lesson{padding:52px 0}}

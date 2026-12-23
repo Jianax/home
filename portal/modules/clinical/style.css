@@ -1,0 +1,8 @@
+[data-module=clinical] .stock label{display:flex;gap:16px;align-items:center;font-size:17px}
+.stock #point{font-size:32px;color:var(--main);margin-left:auto}
+.stock #counts{width:100%;accent-color:var(--main);margin:12px 0 25px;cursor:ew-resize}
+.stock output{font-size:clamp(21px,2.25vw,35px);font-weight:600;font-variant-numeric:tabular-nums}
+.lab-tubes{display:grid;grid-template-columns:repeat(14,1fr);gap:13px 2%;margin-bottom:26px}
+.lab-tubes i{display:block;aspect-ratio:.4;border:1px solid var(--fine);border-top-width:5px;border-radius:3px 3px 40% 40%;background:linear-gradient(transparent 30%,var(--fine) 30%)}
+.lab-tubes [data-fill=base]{background:linear-gradient(transparent 30%,var(--main) 30%);border-top-color:var(--main)}
+.lab-tubes [data-fill=added]{background:linear-gradient(transparent 30%,#f29454 30%);border-top-color:#f29454}

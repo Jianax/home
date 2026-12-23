@@ -1,10 +1,10 @@
-import {$,$$,S,sheet,root,exists,ids,icon,loadCatalog,mast,theme,writeValue,pauseFilm,closeSheet,reduce,tip} from './ui.js';
+import {$,$$,S,sheet,root,exists,ids,loadCatalog,mast,theme,writeValue,pauseFilm,closeSheet,reduce} from './ui.js';
 import {overview,step,selectItem} from './catalog.js';
-import {detail} from './story.js';
+import {showProduct,clearProduct} from './story.js';
 import {search,directory} from './directory.js';
-import {showAccount,requestAccount,copyDraft} from './account.js';
+import {showAccount,requestAccount,login,work,logout,accountRoute} from './account.js';
 
-let ready=false,epoch=0;
+let ready=false,epoch=0,scene=0;
 function leave(){
   pauseFilm();S.leave();S.leave=()=>{};S.themeHook=()=>{};closeSheet();
 }
@@ -12,50 +12,74 @@ function go(target,origin=null,replace=false){
   if(!ready)return;
   const state={};
   if(origin){
-    const m=origin.dataset.result;
-    history.replaceState({...history.state,focusOn:m||S.current,y:scrollY},'');
+    history.replaceState({...history.state,focusOn:origin.dataset.result||S.current,y:scrollY},'');
     if(document.body.classList.contains('view-catalog'))state.source='catalog';
   }
-  history[replace?'replaceState':'pushState'](state,'','/#'+target);route();
+  history[replace?'replaceState':'pushState'](state,'','/#'+target);
+  route();
 }
-function route(){
+function focusMore(){
+  const part=$('#more');if(!part)return;
+  document.body.classList.add('reading');pauseFilm();
+  part.scrollIntoView({block:'start',behavior:'instant'});
+  part.focus({preventScroll:true});document.dispatchEvent(new Event('portal-scene'));
+}
+async function route(){
   if(!ready)return;
+  const generation=++scene;
+  const [page,id]=location.hash.slice(1).split('?')[0].split('/');
+  const intro=page==='intro'&&exists(id);
+  const same=intro&&S.current===id&&$('#more')?.dataset.loaded===id;
+  closeSheet();
+  if(same){focusMore();return}
+  if((!page||page==='home')&&$('#more')&&id===S.current&&ids().includes(id)){
+    pauseFilm();document.body.classList.remove('reading');scrollTo(0,0);document.dispatchEvent(new Event('portal-scene'));
+    $('.choices [aria-pressed=true]')?.focus({preventScroll:true});return;
+  }
   leave();
-  const hash=location.hash.slice(1);
-  const [page,id]=hash.split('?')[0].split('/');
   if(exists(id))S.current=id;
-  if(!exists(S.current))S.current=ids()[0]||'clinical';
-  let view=page==='admin'&&S.user?.owner&&S.staff?'admin':page==='catalog'?'catalog':page==='intro'?'detail':'home';
-  if(page==='intro'&&!exists(id))view='missing';
+  if(!exists(S.current))S.current=ids()[0]||'';
+  let view=page==='catalog'?'catalog':page==='intro'&&!intro?'missing':
+    ['admin','space','profile'].includes(page)&&S.user?page:'home';
   document.body.className=view==='home'?'':'inside view-'+view;
   document.body.classList.toggle('still',S.still||reduce.matches);
   document.body.dataset.product=S.current;
   if(view==='catalog')directory();
-  else if(view==='detail')detail(id);
-  else if(view==='admin')S.staff.render();
   else if(view==='missing'){
     mast('missing');root.innerHTML='<section class="shell directory"><h1>未找到此产品</h1><a class="primary" href="#catalog">查看全部产品</a></section>';
-  }else overview();
+  }else if(view!=='home'){
+    mast(view);await accountRoute(view,id);
+  }else if(intro&&!ids().includes(id)){
+    document.body.className='inside view-detail';
+    mast('detail');
+    root.innerHTML='<section id="more" class="shell detail standalone" tabindex="-1"></section>';
+    S.leave=clearProduct;await showProduct(id,true);
+    if(scene!==generation)return;
+  }else{
+    overview();
+    if(intro){
+      await S.selection;
+      if(scene!==generation||S.current!==id)return;
+      focusMore();return;
+    }
+  }
+  if(generation!==scene)return;
   scrollTo(0,history.state?.y||0);
-  const focus=history.state?.focusOn;
-  const selected=focus?$$('[data-result],.choices [data-slide]').find(n=>n.dataset.result===focus||n.dataset.slide===focus):null;
-  (selected||root).focus({preventScroll:true});
+  const key=history.state?.focusOn;
+  const focus=key?$$('[data-result],.choices [data-slide]').find(el=>el.dataset.result===key||el.dataset.slide===key):null;
+  (focus||root).focus({preventScroll:true});
 }
 const commands={
   close:closeSheet,
-  back:()=>{if(history.state?.source==='catalog')history.back();else {const returnTo=S.current;go('home/'+returnTo,null,true);$('.choices [aria-pressed=true]')?.focus({preventScroll:true})}},
-  directory:()=>go('catalog'),
-  search,account:showAccount,apply:requestAccount,copy:copyDraft,
+  back:()=>{if(history.state?.source==='catalog')history.back();else go('home/'+S.current,null,true)},
+  directory:()=>go('catalog'),search,account:showAccount,apply:requestAccount,login,work,logout,
   theme:()=>{S.night=!S.night;writeValue('jclaw.theme',S.night?'dark':'light');theme()},
-  jump:id=>{const section=document.getElementById(id);if(section){section.setAttribute('tabindex','-1');section.focus({preventScroll:true});section.scrollIntoView({behavior:S.still||reduce.matches?'instant':'smooth'})}},
-  retry:()=>boot(),
-  admin:()=>{if(S.user?.owner&&S.staff)go('admin')},
-  download:id=>{if(S.items[id]?.canDownload&&S.local)S.local.download(id)},
-  logout:()=>S.local?.logout()
+  jump:id=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:reduce.matches||S.still?'instant':'smooth'}),
+  retry:()=>boot(),reloadModule:()=>{clearProduct();S.selection=showProduct(S.current,!!$('.standalone'))}
 };
 document.addEventListener('click',e=>{
   const t=e.target.closest('button,a');if(!t||t.disabled)return;
-  if(t.dataset.slide){const all=ids();selectItem(t.dataset.slide,all.indexOf(t.dataset.slide)>all.indexOf(S.current)?1:-1);return}
+  if(t.dataset.slide){const all=ids();S.selection=selectItem(t.dataset.slide,all.indexOf(t.dataset.slide)>all.indexOf(S.current)?1:-1);return}
   if(t.dataset.step){step(Number(t.dataset.step));return}
   if(t.dataset.do){
     const [op,id]=t.dataset.do.split(':');
@@ -80,7 +104,7 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(document.body.classList.contains('inside')||e.ctrlKey||e.metaKey||e.target.closest('video,input,textarea,select,[contenteditable=true]'))return;
+  if(document.body.matches('.inside,.reading')||e.ctrlKey||e.metaKey||e.target.closest('video,input,textarea,select,[contenteditable=true]'))return;
   if(['ArrowRight','ArrowLeft'].includes(e.key)){
     e.preventDefault();step(e.key==='ArrowRight'?1:-1);
     if(e.target.matches('[data-slide]'))$('.choices [data-slide="'+S.current+'"]')?.focus({preventScroll:true});
@@ -95,19 +119,18 @@ async function boot(){
   const version=++epoch;
   try{
     const response=await fetch('/api/portal/catalog',{cache:'no-store'});
-    if(!response.ok)throw Error();
+    if(!response.ok)throw Error('catalog');
     const data=await response.json();
     if(epoch!==version)return;
     loadCatalog(data);
-    S.user=data.viewer||null;
+    S.connected=!!data.connected;S.user=data.viewer||null;S.current=ids()[0]||'';
     if(location.pathname==='/catalog')history.replaceState(null,'','/#catalog'+location.search);
     if(location.pathname.startsWith('/modules/'))history.replaceState(null,'','/#intro/'+location.pathname.split('/')[2]);
-    ready=true;route();
-  }catch(error){
+    ready=true;await route();
+  }catch{
     if(epoch!==version)return;
     ready=false;
     root.innerHTML='<div class="initial"><p>产品目录暂时无法读取。</p><button class="primary" data-do="retry">重试</button> <a href="/tv/">JCLAW TV</a></div>';
-    console.error('加载产品目录失败',error);
   }
 }
-theme();boot();
+S.refresh=boot;S.navigate=go;theme();boot();

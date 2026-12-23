@@ -3,7 +3,8 @@ import {readFileSync,writeFileSync,mkdirSync,readdirSync,lstatSync} from 'node:f
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join,dirname,relative,resolve} from 'node:path';
-import {paths,tvReturn} from '../portal/v2/static.mjs';
+import {paths,extras,tvReturn} from '../portal/v2/static.mjs';
+import {order} from '../portal/v2/products.mjs';
 
 const base=fileURLToPath(new URL('../',import.meta.url));
 const out=join(base,'release','pages');
@@ -21,7 +22,8 @@ stage('dist/index.html','tv/index.html',html=>{
 });
 for (const name of paths) stage('portal/v2/public/'+name,'v2/'+name);
 stage('portal/v2/edge.mjs','_worker.js');
-for (const file of ['manifest.mjs','detail.js'])stage('portal/modules/review/'+file,'modules/review/'+file);
+for(const name of extras)stage('portal/'+name,name);
+for(const id of order)stage('portal/modules/'+id+'/manifest.mjs','modules/'+id+'/manifest.mjs');
 for(const name of ['products.mjs','catalog-api.mjs','static.mjs'])stage('portal/v2/'+name,'server/'+name);
 stage('src/server/config-api.js','server/config-api.js');
 stage('src/settings/link-policy.js','settings/link-policy.js');

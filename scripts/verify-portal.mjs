@@ -3,7 +3,8 @@ import {readFileSync, readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {resolve,sep} from 'node:path';
 import worker from '../release/pages/_worker.js';
-import {paths} from '../portal/v2/static.mjs';
+import {paths,extras} from '../portal/v2/static.mjs';
+import {order} from '../portal/v2/products.mjs';
 import {version} from '../release/pages/server/version.mjs';
 
 const dir=resolve('release/pages');
@@ -17,7 +18,8 @@ const env={ASSETS:{fetch(req){
 const get=async path=>worker.fetch(new Request('https://example.org'+path),env);
 assert.equal(version,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
 const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.html','settings/link-policy.js','server/config-api.js','server/products.mjs','server/catalog-api.mjs','server/static.mjs','server/version.mjs',...paths.map(name=>'v2/'+name)]);
-validFiles.add('modules/review/manifest.mjs');validFiles.add('modules/review/detail.js');
+for(const name of extras)validFiles.add(name);
+for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){
  const r=await get(path);assert.equal(r.status,200);

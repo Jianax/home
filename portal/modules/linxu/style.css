@@ -1,0 +1,6 @@
+.milestone{padding:9vh 0}.milestone h2{margin:16px 0 26px}
+.milestone ol{padding:0;list-style:none;display:flex;gap:0;margin:6vh 0 0}
+.milestone li{flex:1;border-top:1px solid var(--fine);padding:24px 14px 0 0;position:relative}
+.milestone li:before{content:"";position:absolute;width:11px;height:11px;top:-6px;background:var(--main);border-radius:50%}
+.milestone small{font-size:15px;color:var(--main)}.milestone h3{margin:14px 0;font-size:22px}.milestone p{line-height:1.8;color:var(--muted)}
+@media(max-width:640px){.milestone ol{flex-direction:column;gap:30px}}

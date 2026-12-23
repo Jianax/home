@@ -15,6 +15,8 @@ export function project(product,copy={},capability={}){
     media:{...mediaFields}
   };
   if(locked)return result;
+  if(product.application)result.application=product.application;
+  if(product.prompt)result.prompt=product.prompt;
   if(sites.has(product.url)){result.url=product.url;result.action=product.action}
   if(capability.media)for(const key of Object.keys(mediaFields)){
     const v=capability.media[key];
@@ -46,7 +48,7 @@ export function catalogResponse(request,options={}){
       const t=fold([p.name,p.short,p.kind,p.stage,p.keywords,p.summary].join(' '));
       return (!type||p.kind===type)&&(!stage||p.stage===stage)&&words.every(s=>t.includes(s));
     });
-    return json({items,total:items.length,order:pins,types:[...new Set(all.map(x=>x.kind))],stages:[...new Set(all.map(x=>x.stage))]});
+    return json({items:items.map(({steps,input,output,limit,...summary})=>summary),total:items.length,order:pins,types:[...new Set(all.map(x=>x.kind))],stages:[...new Set(all.map(x=>x.stage))]});
   }
   if(path.startsWith('modules/')){
     const key=path.slice('modules/'.length);

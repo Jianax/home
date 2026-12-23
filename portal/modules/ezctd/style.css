@@ -1,0 +1,7 @@
+.dossier .task-surface{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:18px;padding:5%}
+.dossier ol{padding:0;list-style:none;font-size:15px;line-height:2.4}.dossier ol ol{padding-left:15px}
+.dossier [aria-current]{color:var(--main);font-weight:650}
+.doc-example{min-height:255px;background:#f8f7f1;color:#273b4a;padding:26px 20px;box-shadow:0 10px 32px #09243122}
+.doc-example h3{margin:26px 0 10px}.doc-example p{background:#ffe4a6;color:#273b4a;font-size:15px}
+.doc-example i{display:block;background:#dae0e3;height:5px;margin-top:16px}
+@media(max-width:520px){.dossier .task-surface{grid-template-columns:1fr}}

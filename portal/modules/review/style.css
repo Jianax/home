@@ -1,0 +1,15 @@
+#more[data-module=review] .explainer h2{margin:16px 0 24px;font-size:clamp(31px,3vw,50px)}
+#more[data-module=review] .reader{border:0}
+#more[data-module=review] .steps{margin-top:0}
+#more[data-module=review] #verification{display:grid;grid-template-columns:38% 1fr;gap:7%;border-top:1px solid var(--fine);padding:8vh 0}
+#verification h2{margin:16px 0 26px}
+#verification p{line-height:1.9;font-size:clamp(17px,1.6vw,26px);margin-bottom:16px}
+#verification b{color:var(--main)}
+#verification summary{cursor:pointer;color:var(--main);padding:12px 0}
+#verification details{margin:14px 0}
+#verification details p{font-size:15px;color:var(--muted)}
+#verification .primary{margin-top:20px}
+@media(max-width:900px){
+  #more[data-module=review] #verification{grid-template-columns:1fr;gap:8px;padding:5vh 0}
+  #more[data-module=review] .explainer h2{margin-bottom:12px}
+}

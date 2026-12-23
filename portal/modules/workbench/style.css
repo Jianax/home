@@ -1,0 +1,6 @@
+.kinetics svg{width:100%;margin:0 0 18px}
+.kinetics .group-1{stroke:var(--main)}
+.kinetics .group-2{stroke:light-dark(#b24a18,#ffab73)}
+.kinetics polyline.group-2{stroke-dasharray:8 5}
+.kinetics .task-tabs{justify-content:space-between}
+.kinetics .task-output{display:flex;gap:12px 28px;flex-wrap:wrap}

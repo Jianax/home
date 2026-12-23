@@ -1,0 +1,6 @@
+.source-map{padding:10vh 0 6vh}
+.source-map h2{margin:16px 0 24px;max-width:19em}
+.source-map dl{margin:4vh 0 0}.source-map dl div{display:grid;grid-template-columns:1fr 1.25fr 2fr;gap:14px;border-top:1px solid var(--fine);padding:26px 0}
+.source-map dd{margin:0;color:var(--muted)}
+.source-map dt{font-weight:600;color:var(--main)}
+@media(max-width:690px){.source-map dl div{grid-template-columns:1fr;gap:8px}}

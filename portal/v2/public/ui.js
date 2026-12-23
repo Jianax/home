@@ -23,8 +23,8 @@ export const reduce=matchMedia('(prefers-reduced-motion:reduce)');
 export function readValue(key){try{return localStorage.getItem(key)}catch{return null}}
 export function writeValue(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}
 export const S={
-  current:'clinical',items:Object.create(null),order:[],night:document.documentElement.dataset.theme!=='light',
-  still:readValue('jclaw.motion')==='off',leave:()=>{},themeHook:()=>{},user:null,staff:null,local:null
+  current:'',items:Object.create(null),order:[],night:document.documentElement.dataset.theme!=='light',
+  still:readValue('jclaw.motion')==='off',leave:()=>{},themeHook:()=>{},user:null,connected:false,clearModule:()=>{},catalog:[],refresh:()=>{}
 };
 export const config={contact:'hello@jclaw.top',tv:'/tv/'};
 export function loadCatalog(data){
@@ -69,20 +69,20 @@ export function theme(){
   S.themeHook();
 }
 export function mast(kind){
-  const back=kind==='home'?'':button('back',icon('left')+'<span>'+(kind==='detail'&&history.state?.source==='catalog'?'返回目录':'返回首页')+'</span>','head-return');
-  header.innerHTML='<div class="shell head-inner"><a class="logo" href="#home/'+S.current+'" aria-label="jclaw 首页">'+shortLogo+'</a>'+back+
+  const home=kind==='home',back=history.state?.source==='catalog'?'返回目录':'返回首页';
+  header.innerHTML='<div class="shell head-inner"><a class="logo" href="#home/'+S.current+'" aria-label="jclaw 首页">'+shortLogo+'</a>'+
+  button('back',icon('left')+'<span>'+back+'</span>','head-return')+
   '<nav aria-label="主导航"><button type="button" class="search" data-do="search" aria-label="搜索产品">'+icon('search')+'<span>搜索产品</span><kbd>Ctrl K</kbd></button>'+
-  (kind==='home'?'<a href="/tv/" class="tv" aria-label="JCLAW TV">'+icon('tv')+'<span>JCLAW TV</span></a>':'')+
+  '<a href="/tv/" class="tv" aria-label="JCLAW TV" title="JCLAW TV">'+icon('tv')+'</a>'+
   '<button id="theme" aria-label="切换主题" data-do="theme"></button>'+
-  (S.user?.owner&&S.staff&&kind!=='admin'?button('admin',icon('adjust')+'后台','manage'):'')+
-  '<button type="button" data-do="account" aria-label="账户与权限" class="apply">'+icon('user')+'<span>'+esc(S.user?.name||'访客')+'</span>'+icon('chev')+'</button></nav></div>';
-  header.classList.toggle('interior',kind!=='home');theme();
+  '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name||'申请')+'</span></button></nav></div>';
+  header.classList.toggle('interior',!home);theme();
 }
 export function renderAction(id){
   const p=S.items[id];
   if(!p||p.status==='planned')return '';
-  if(p.id==='review'&&p.canDownload)return button('download:review',icon('down')+'下载与更新','primary');
   if(p.url)return ext(p.url,p.action,'primary');
-  if(p.requestable)return button('apply:'+id,'申请试用'+icon('right'),'primary');
+  if(p.authorized&&p.capability)return button('work:'+id,p.capability+icon('right'),'primary');
+  if(p.requestable)return button('apply:'+id,'申请使用'+icon('arrow'),'primary');
   return '';
 }

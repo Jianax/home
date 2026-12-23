@@ -5,10 +5,10 @@ import {extname,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import worker from '../release/pages/_worker.js';
-import {mime,paths} from '../portal/v2/static.mjs';
+import {mime,paths,extras} from '../portal/v2/static.mjs';
 
 const available=new Set(['/','/tv/',...paths.map(p=>'/v2/'+p)]);
-available.add('/modules/review/detail.js');
+for(const name of extras)available.add('/'+name);
 const env={
   SITE_CONFIG:{get:async()=>null},
   ADMIN_PASSWORD:randomUUID(),

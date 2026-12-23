@@ -49,6 +49,9 @@ def check(args):
         home_name('clinical')
         dark()
         assert tab.locator('.logo').count()==1
+        expect(tab.locator('nav .tv')).to_have_text('')
+        expect(tab.locator('nav .apply')).to_have_text('申请')
+        expect(tab.locator('#more')).to_have_attribute('data-loaded','clinical')
         tab.locator('.logotype').evaluate('img=>img.decode()')
         assert tab.locator('.logotype').evaluate('img=>img.complete && img.naturalWidth>0')
         assert tab.locator('.endorsement').inner_text()=='powered by pharmaxi'
@@ -59,10 +62,10 @@ def check(args):
         for w,h in [(1280,720),(1440,900)]:
             tab.set_viewport_size({'width':w,'height':h});tab.wait_for_timeout(240)
             shot(f'home-{w}')
-            bounds=tab.evaluate('''() => ({height:document.documentElement.scrollHeight,width:document.documentElement.scrollWidth,inner:innerHeight,
+            bounds=tab.evaluate('''() => ({height:document.querySelector('.launch').getBoundingClientRect().bottom,width:document.documentElement.scrollWidth,inner:innerHeight,
                 visible: Array.from(document.querySelectorAll('.choices button')).filter(b=>b.getBoundingClientRect().right<=innerWidth).length})''')
             views[str(w)]=bounds;assert bounds['height']<=h+1 and bounds['width']<=w+1,bounds
-        note('Desktop composition fits both viewport heights without scrolling')
+        note('Product chooser fits both viewports, with further content directly beneath it')
         role('切换浅色模式').click();dark('light');shot('light')
         tab.reload();home_name('clinical');dark('light');tab.emulate_media(color_scheme='dark');dark('light')
         role('切换深色模式').click();dark()
@@ -93,7 +96,8 @@ def check(args):
         for k,name in NAMES.items():
             tab.locator('.choices button[data-slide="'+k+'"]').click()
             home_name(k);tab.wait_for_timeout(420)
-            assert tab.evaluate('document.documentElement.scrollHeight <= innerHeight+1'),k
+            assert tab.evaluate('document.querySelector(".launch").getBoundingClientRect().bottom <= innerHeight+1 && scrollY < 1'),k
+            expect(tab.locator('#more')).to_have_attribute('data-loaded',k)
             if k in PLANNED:
                 assert '待上线' in tab.locator('.description').inner_text()
                 assert not tab.locator('#stage a[target], #stage [data-do^="apply"], #stage [data-do^="download"]').count()
@@ -103,13 +107,26 @@ def check(args):
             shot('product-'+k)
             tab.locator('#stage a[href="#intro/'+k+'"]').click()
             title(name)
+            expect(tab.locator('#mast .head-return')).to_be_visible()
+            assert tab.locator('#more').bounding_box()['y']<130
             if k in PLANNED:
                 assert not tab.locator('main a[target],main [data-do^="apply"],main [data-do^="download"]').count()
                 assert '规划范围' in tab.locator('main').inner_text()
             if k=='clinical':
+                expect(tab.locator('#answer')).to_contain_text('1,280')
                 tab.locator('#counts').focus()
                 tab.keyboard.press('ArrowRight');expect(tab.locator('#point')).to_have_text('21')
                 assert '1,344' in tab.locator('#answer').inner_text()
+                expect(tab.locator('#change')).to_contain_text('多 64 支')
+            if k=='workbench':
+                tab.locator('[data-time="3"]').click()
+                expect(tab.locator('.kinetics .task-output')).to_contain_text('54 ng/mL')
+                expect(tab.locator('.kinetics .task-output')).to_contain_text('59 ng/mL')
+            if k=='learning':
+                tab.locator('#startLesson').click()
+                expect(tab.locator('#lessonBox')).to_contain_text('实际时间')
+                tab.locator('#startLesson').click()
+                expect(tab.locator('#lessonBox')).to_contain_text('本页回看')
             if k=='review':
                 assert '虚构示例' in tab.locator('main').inner_text()
                 shot('review-first')
@@ -118,7 +135,17 @@ def check(args):
                     expect(tab.locator(f'[data-part="{idx}"]')).to_have_attribute('aria-current','true')
                     tab.wait_for_timeout(650);shot('review-step-'+str(idx))
                 tab.locator('#walk [data-do^=apply]').click()
+                expect(tab.locator('#dialogTitle')).to_contain_text('BE 报告审核')
+                assert not tab.locator('#draft').is_visible()
+                tab.locator('#purpose').fill('我想对照正文与表格。')
+                tab.locator('#scenario').select_option('team')
+                expect(tab.locator('#team')).to_be_visible()
+                tab.locator('#team').fill('测试小组')
+                tab.locator('#scenario').select_option('single')
+                expect(tab.locator('#team')).not_to_be_visible()
+                role('预览申请邮件').click()
                 assert 'BE 报告审核' in tab.locator('#draft').input_value()
+                assert '测试小组' not in tab.locator('#draft').input_value()
                 assert not any(NAMES[x] in tab.locator('dialog').inner_text() for x in PLANNED)
                 assert tab.locator('#compose').get_attribute('href').startswith('mailto:hello@jclaw.top?')
                 tab.locator('#draft').fill('测试草稿，不发送')
@@ -130,6 +157,17 @@ def check(args):
                 tab.keyboard.press('Escape');expect(tab.locator('dialog')).not_to_be_visible()
             tab.locator('#mast .head-return').click();home_name(k)
         note('All introductions, four read-only plans, material calculator, review rewind and unsent draft')
+        tab.locator('.choices [data-slide=review]').click()
+        expect(tab.locator('#more')).to_have_attribute('data-loaded','review')
+        original=tab.locator('#more').element_handle()
+        tab.mouse.move(580,310);tab.mouse.wheel(0,960)
+        expect(tab.locator('#mast .head-return')).to_be_visible()
+        assert original.evaluate('el=>el.isConnected')
+        tab.locator('#mast .head-return').click()
+        tab.locator('#stage a[href="#intro/review"]').click()
+        assert original.evaluate("el=>el===document.querySelector('#more')")
+        tab.locator('#mast .head-return').click()
+        note('Native scrolling and explicit navigation reach one review instance')
         tab.keyboard.press('Control+k')
         tab.locator('#query').fill('临序')
         expect(tab.locator('#results a')).to_have_count(1)

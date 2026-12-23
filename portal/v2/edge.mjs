@@ -1,10 +1,10 @@
 import {handleApi} from './server/config-api.js';
 import {catalogResponse,json} from './server/catalog-api.mjs';
-import {documentPath,paths,security} from './server/static.mjs';
+import {documentPath,paths,security,extras} from './server/static.mjs';
 import {version} from './server/version.mjs';
 
 const publicAssets=new Set(paths.map(name=>'/v2/'+name));
-publicAssets.add('/modules/review/detail.js');
+for(const path of extras)publicAssets.add('/'+path);
 
 function complete(response,kind='asset'){
   const headers=new Headers(response.headers);

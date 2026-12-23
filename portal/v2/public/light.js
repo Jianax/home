@@ -52,7 +52,7 @@ export function ambient(canvas,button,reduce){
    ctx.restore()
   }
  }
- const draw=now=>{if(document.hidden||sheet.open||!enabled){raf=0;return}raf=requestAnimationFrame(draw);let d=now-prev;if(d<32)return;
+ const draw=now=>{if(document.hidden||document.body.classList.contains("reading")||sheet.open||!enabled){raf=0;return}raf=requestAnimationFrame(draw);let d=now-prev;if(d<32)return;
   prev=now;t+=Math.min(60,d)/1000;
   mouse.x+=(mouse.targetX-mouse.x)*.15;mouse.y+=(mouse.targetY-mouse.y)*.15;force+=(mouse.p-force)*.14;
   if(!sheet.open)paint()
@@ -60,7 +60,7 @@ export function ambient(canvas,button,reduce){
  function sync(){
   cancelAnimationFrame(raf);document.body.classList.toggle('still',!enabled);
   button.hidden=reduce.matches;button.innerHTML=icon(enabled?'pause':'play');button.title=enabled?'暂停背景动效':'开启背景动效';button.setAttribute('aria-label',button.title);
-  if(!document.hidden&&!sheet.open){if(!enabled)force=0;paint();if(enabled)raf=requestAnimationFrame(draw)}
+  if(!document.hidden&&!document.body.classList.contains("reading")&&!sheet.open){if(!enabled)force=0;paint();if(enabled)raf=requestAnimationFrame(draw)}
  }
  const pointer=e=>{mouse.targetX=e.clientX/w;mouse.targetY=e.clientY/h;mouse.p=.8};
  const out=()=>mouse.p=0;
@@ -68,7 +68,7 @@ export function ambient(canvas,button,reduce){
  const tap=()=>{if(reduce.matches)return;enabled=!enabled;S.still=!enabled;writeValue('jclaw.motion',S.still?'off':'on');sync()};S.themeHook=()=>{c=0;paint()};
  window.addEventListener('resize',resize);document.addEventListener('pointermove',pointer,{passive:true});document.documentElement.addEventListener('pointerleave',out);document.addEventListener('visibilitychange',sync);reduce.addEventListener('change',update);button.onclick=tap;
  const modalObserver=new MutationObserver(sync);modalObserver.observe(sheet,{attributes:true,attributeFilter:['open']});
- window.addEventListener('blur',out);
+ document.addEventListener('portal-scene',sync);window.addEventListener('blur',out);
  resize();sync();
- return ()=>{modalObserver.disconnect();window.removeEventListener('blur',out);S.themeHook=()=>{};cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('pointermove',pointer);document.documentElement.removeEventListener('pointerleave',out);document.removeEventListener('visibilitychange',sync);reduce.removeEventListener('change',update);document.body.classList.remove('still')}
+ return ()=>{modalObserver.disconnect();document.removeEventListener('portal-scene',sync);window.removeEventListener('blur',out);S.themeHook=()=>{};cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('pointermove',pointer);document.documentElement.removeEventListener('pointerleave',out);document.removeEventListener('visibilitychange',sync);reduce.removeEventListener('change',update);document.body.classList.remove('still')}
 }

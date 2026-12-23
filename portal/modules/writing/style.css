@@ -1,0 +1,4 @@
+.writing-example .source-quotes{border-left:2px solid var(--main);padding-left:20px;margin-bottom:28px}
+.writing-example small{font-size:14px;color:var(--muted)}
+.writing-example .source-quotes p{font-size:clamp(17px,1.5vw,23px);margin-top:9px;color:var(--ink)}
+.writing-example mark{color:var(--main);background:var(--active);padding:3px}.writing-example sup{font-size:13px;color:var(--main)}
