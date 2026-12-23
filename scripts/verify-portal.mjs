@@ -20,9 +20,12 @@ assert.equal(version,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).
 const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.html','settings/link-policy.js','server/config-api.js','server/products.mjs','server/catalog-api.mjs','server/static.mjs','server/version.mjs',...paths.map(name=>'v2/'+name)]);
 for(const name of extras)validFiles.add(name);
 validFiles.add('private/panel.js');
+validFiles.add('private/editor.js');
+assert.equal((await get('/private/editor.js')).status,404);
+assert.equal((await get('/api/portal/admin/editor.js')).status,404);
 assert.equal((await get('/private/panel.js')).status,404);
 assert.equal((await get('/api/portal/admin/panel.js')).status,404);
-for(const part of ['api','base','credentials','identity','administration','space'])validFiles.add('server/cloud/'+part+'.mjs');
+for(const part of ['api','base','credentials','identity','administration','space','publishing'])validFiles.add('server/cloud/'+part+'.mjs');
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){

@@ -22,7 +22,7 @@ export function project(product,copy={},capability={}){
     const v=capability.media[key];
     if(key==='duration'&&Number.isFinite(v)&&v>=0) result.media.duration=v;
     else if(key==='alt'&&typeof v==='string') result.media.alt=v;
-    else if(typeof v==='string'&&/^\/media\/[\w./-]+$/.test(v)&&!v.includes('..')) result.media[key]=v;
+    else if(typeof v==='string'&&/^\/(?:api\/portal\/)?media\/[\w./-]+$/.test(v)&&!v.includes('..')) result.media[key]=v;
   }
   return result;
 }

@@ -37,6 +37,7 @@ export async function showProduct(id,standalone=false){
     const notes=p.status==='planned'?'规划范围':'使用说明';
     const parts={
       task:mod.body(p),
+      note:p.note?.title?'<section class="editorial-note"><h2>'+esc(p.note.title)+'</h2><p>'+esc(p.note.body)+'</p></section>':'',
       instructions:'<section id="usage" class="read-foot"><div><h2>'+notes+'</h2><p>'+esc(p.limit)+'</p>'+renderAction(id)+'</div><div class="io"><div><span>准备</span><b>'+esc(p.input)+'</b></div><div><span>获得</span><b>'+esc(p.output)+'</b></div></div></section>',
       picture,media:standalone&&media.video?'<div class="visual">'+visual(id,mod.hero)+'</div>':''
     };

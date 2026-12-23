@@ -1,0 +1,37 @@
+.editor-layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:clamp(25px,4.6vw,72px);align-items:start;margin-top:28px}
+.editor-layout>aside{display:grid;gap:4px;border-right:1px solid var(--fine);padding-right:16px}
+.editor-layout>aside button{white-space:nowrap}
+.editor-layout #fields{max-width:800px}
+.module-pick{color:var(--muted);font-size:15px;display:flex;align-items:center;gap:15px;max-width:100%}
+.module-pick select{padding:10px 14px;line-height:1.5;color:var(--ink);border-radius:10px;background:var(--paper,#fff);border:1px solid var(--fine);max-width:min(54vw,320px)}
+.account-page .cms-history,.account-page details{margin:12px 0;padding-top:16px;border-top:1px solid var(--fine)}
+.cms-history summary,.editor-layout summary{color:var(--main);cursor:pointer;font-weight:550}
+.cms-history .staff-row,.editor-layout .staff-row{padding:10px 0}
+.move-buttons{display:flex;gap:10px}
+.move-buttons button{color:var(--main);min-width:32px;min-height:32px}
+.move-buttons button:disabled{opacity:.4;cursor:default}
+.editor-layout .staff-row+.staff-split{margin-top:18px}
+#order select{max-width:65%}
+#cms progress{accent-color:var(--main);width:100%}
+#cms input[type=file]::file-selector-button{padding:7px 13px;cursor:pointer;border:none;border-radius:7px;margin-right:12px;color:var(--main);background:var(--active)}
+#cms textarea{resize:vertical}
+.preview-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:22px 0}
+.preview-pair h3{font-size:17px;margin-bottom:12px}
+.preview-pair section+section h3{color:var(--main)}
+.preview-pair dt{font-size:14px;color:var(--muted);margin:10px 0 1px}
+.preview-pair dd{margin:0;line-height:1.6;font-size:15px;overflow-wrap:anywhere}
+.editor-preview{padding-top:20px}
+.editor-preview .form-actions{margin-top:16px;justify-content:flex-end}
+.inspect-media{display:block;width:100%;height:auto;max-height:40vh;background:#081117;border-radius:12px;object-fit:contain;margin-bottom:14px}
+#more .editorial-note{border-top:1px solid var(--fine);padding:7vh 0}
+#more .editorial-note p{max-width:42em;white-space:pre-line;font-size:18px;line-height:1.85;margin:18px 0;overflow-wrap:anywhere}
+html[data-appearance=calm] body:not(.inside) .atmosphere{background:var(--canvas,#f5fbfa)}
+html[data-appearance=calm] :is(#light,#motion){display:none}
+html[data-appearance=editorial] #stage h1{font-family:var(--serif);letter-spacing:.015em}
+@media(max-width:770px){
+ .editor-layout{grid-template-columns:1fr;gap:22px}
+ .editor-layout>aside{display:flex;max-width:100%;min-width:0;overflow-x:auto;padding-right:0;border:0}
+ .editor-layout>aside .member-option{padding:8px 12px;width:auto}
+ .editor-layout #fields{min-width:0}
+ .preview-pair{grid-template-columns:1fr;gap:18px}
+}

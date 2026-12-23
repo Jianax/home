@@ -124,6 +124,7 @@ async function boot(){
     const data=await response.json();
     if(epoch!==version)return;
     loadCatalog(data);
+    document.documentElement.dataset.appearance=data.style||'standard';
     S.connected=!!data.connected;S.user=data.viewer||null;S.current=ids()[0]||'';
     S.retention=data.retention;
     monitor();

@@ -1,5 +1,6 @@
 import {handleApi} from './server/config-api.js';
 import {portalApi} from './server/cloud/api.mjs';
+import {products,order,editions} from './server/products.mjs';
 import {catalogResponse,json} from './server/catalog-api.mjs';
 import {documentPath,paths,security,extras} from './server/static.mjs';
 import {version} from './server/version.mjs';
@@ -22,7 +23,7 @@ export default {
   async fetch(request,env){
     const url=new URL(request.url);
     const path=url.pathname;
-    if(path.startsWith('/api/portal/'))return portalApi(request,env,catalogResponse);
+    if(path.startsWith('/api/portal/'))return portalApi(request,env,catalogResponse,{products,order,editions});
     if(path.startsWith('/api/'))return handleApi(request,env);
     if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'不支持此操作'},405);
     if(path==='/version.json')return json({revision:version});

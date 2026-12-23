@@ -11,7 +11,7 @@ export function overview(){
  '<button data-step="-1" aria-label="上一项">'+icon('left')+'</button><button data-step="1" aria-label="下一项">'+icon('right')+'</button></div></div>'+
  '<nav class="choices" aria-label="选择产品">'+ids.map(id=>'<button data-slide="'+id+'">'+art(id)+'<span><strong>'+esc(S.items[id].name)+'</strong><small>'+(S.items[id].status==='planned'?'待上线 · ':'')+S.items[id].short+'</small></span></button>').join('')+'</nav></div></div>'+
  '<section id="more" class="shell detail" aria-label="产品详情" tabindex="-1"></section><button id="motion"></button><div class="sr" role="status" id="spoken"></div>';
- const tidy=ambient($('#light'),$('#motion'),reduce);
+ const tidy=document.documentElement.dataset.appearance==='calm'?()=>{}:ambient($('#light'),$('#motion'),reduce);
  const media=$('#more');
  const onScroll=()=>{
    const read=media.getBoundingClientRect().top<=header.offsetHeight+65;
