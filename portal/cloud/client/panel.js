@@ -148,6 +148,7 @@ function editUser(u,k){
   });
 }
 const verbs={
+  'film-import':'站长授权导入影片',
   login:'登录',logout:'退出',activation:'首次核验',activated:'完成激活','owner-enrollment':'站长登记','owner-recovery':'站长找回',
   'password-change':'修改密码','view-info':'阅读产品介绍',receive:'登记邮件',more:'需补充',approved:'核准',rejected:'拒绝',
   grant:'授予权限',revoke:'撤销权限',disable:'停用',restore:'恢复',recover:'重发凭证',quota:'设置配额',

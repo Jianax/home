@@ -86,13 +86,21 @@ function paint(){
     const order=moveList($('#order'),v,name,info.modules.map(m=>m.id));
     payload=()=>order;
   }else{
+    if(info.previewOnly&&kind==='film'){
+      f.innerHTML=txt('待上线，仅展示已获准的介绍片。业务入口、申请和下载保持关闭。')+
+        (v?txt(v.label)+bar(action('withdraw','只撤下影片')):txt('当前未展示影片。'));
+      bind('withdraw',()=>prepare(null));
+      for(const r of info.history[item.key])bind('revert-'+r.revision,()=>prepare(undefined,r.revision));
+      return;
+    }
     if(info.planned||!info.mediaEnabled){
       f.innerHTML=txt(info.planned?'该模块待上线，未开放素材上传。':'尚未配置素材存储或传输上限，前台保留已有内容。');return;
     }
     const film=kind==='film';
     const pick=(id,title,accept)=>'<label>'+title+'<input type="file" id="'+id+'" accept="'+accept+'" required></label>';
     const imageTypes='image/jpeg,image/png,image/webp';
-    f.innerHTML=(info.incompatible&&film?'<p class="form-error">片源适用版本不符。已回退到图文，请重新核对。</p>':'')+
+    f.innerHTML=(film&&v?.mode==='historical'?txt(v.label):'')+
+      (info.incompatible&&film?'<p class="form-error">片源适用版本不符。已回退到图文，请重新核对。</p>':'')+
       txt((v?'已选用 · ':'未选用 · ')+info.name+' · '+(film?'适用版本 '+info.edition+' · ':'')+'单个文件不超过 '+amount(info.mediaLimit))+
       (film?pick('video','介绍片','video/mp4,video/webm')+pick('poster','视频封面',imageTypes)+pick('captions','中文字幕（WebVTT）','.vtt,text/vtt'):
         pick('image','介绍图',imageTypes)+input('alt','替代说明',v?.alt||'',120))+

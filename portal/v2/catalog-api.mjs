@@ -14,17 +14,21 @@ export function project(product,copy={},capability={}){
     canDownload:!locked&&id==='review'&&capability.authorized===true&&capability.download===true,
     media:{...mediaFields}
   };
-  if(locked)return result;
+  const trailer=locked&&registry.filmExceptions[id]?.mode==='preview'&&capability.approvedPreview===true&&capability.media?.mode==='preview';
+  if(locked&&!trailer)return result;
   if(product.application)result.application=product.application;
   if(product.prompt)result.prompt=product.prompt;
-  if(sites.has(product.url)){result.url=product.url;result.action=product.action}
+  if(!locked&&sites.has(product.url)){result.url=product.url;result.action=product.action}
   if(capability.media)for(const key of Object.keys(mediaFields)){
+    if(locked&&['image','alt'].includes(key))continue;
     const v=capability.media[key];
     if(key==='duration'&&Number.isFinite(v)&&v>=0) result.media.duration=v;
     else if(key==='alt'&&typeof v==='string') result.media.alt=v;
     else if(typeof v==='string'&&/^\/(?:api\/portal\/)?media\/[\w./-]+$/.test(v)&&!v.includes('..')) result.media[key]=v;
   }
   if(result.media.video){
+    if(typeof capability.media.label==='string')result.media.label=capability.media.label;
+    if(['standard','preview','historical'].includes(capability.media.mode))result.media.mode=capability.media.mode;
     const source=capability.media.sourceEdition;
     if(typeof source==='string'&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(source))result.media.sourceEdition=source;
     if(result.media.captions)result.media.captionsDefault=capability.media.captionsDefault!==false;

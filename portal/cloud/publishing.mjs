@@ -49,8 +49,31 @@ async function visibleMap(ctx){
 function canView(ctx,id,record){
   return record&&(record.scope==='public'||(record.scope==='members'&&scope(ctx,id)&&ctx.scopes.has(scope(ctx,id))));
 }
+const filmFields=['receipt','video','poster','captions','scope','duration','captionsDefault','mode','label','sourceEdition','appliesTo'];
+export function permittedFilm(registry,id,value,approved){
+  const product=registry.products[id];
+  if(!product||!value||value.appliesTo!==registry.editions[id])return false;
+  if(value.receipt){
+    if(!approved||value.scope!=='public'||!filmFields.every(k=>value[k]===approved[k]))return false;
+  }
+  if(product.status==='planned'||value.mode==='historical'||value.mode==='preview'){
+    const permit=registry.filmExceptions[id];
+    return !!value.receipt&&!!permit&&permit.mode===value.mode&&permit.sourceEdition===value.sourceEdition&&
+      permit.label===value.label&&value.scope==='public';
+  }
+  return (!value.mode||value.mode==='standard')&&(!value.sourceEdition||value.appliesTo.startsWith('page-')||value.sourceEdition===value.appliesTo);
+}
+async function approvedFilm(ctx,id,value){
+  if(!value?.receipt)return null;
+  const source=await one(ctx.db,'SELECT descriptor FROM film_imports WHERE module=? AND receipt=?',id,value.receipt);
+  return source?JSON.parse(source.descriptor):null;
+}
 export async function liveOptions(ctx,capabilities){
   const latest=await visibleMap(ctx),hidden=[],overrides={},details={};
+  const approved=new Map();
+  if([...latest.values()].some(r=>r.value?.receipt)){
+    for(const row of await rows(ctx.db,'SELECT module,descriptor FROM film_imports'))approved.set(row.module,JSON.parse(row.descriptor));
+  }
   const order=latest.get('home:order')?.value??ctx.registry.order;
   const style=latest.get('home:style')?.value??'standard';
   for(const id of ctx.registry.order){
@@ -60,13 +83,15 @@ export async function liveOptions(ctx,capabilities){
     const media={};
     for(const family of ['film','picture']){
       const ref=latest.get(family+':'+id),slot=ref?.value;
-      if(!canView(ctx,id,slot)||family==='film'&&slot.appliesTo!==currentEdition(ctx,id))continue;
+      if(!canView(ctx,id,slot)||!ctx.env.PORTAL_FILES)continue;
+      if(family==='film'&&!permittedFilm(ctx.registry,id,slot,approved.get(id)))continue;
+      if(family==='picture'&&ctx.registry.products[id].status==='planned')continue;
       const base='/api/portal/media/'+id+'/'+family+'/'+ref.revision+'/';
       if(family==='film')Object.assign(media,{video:base+'video',poster:base+'poster',captions:base+'captions',duration:slot.duration,
-        captionsDefault:slot.captionsDefault!==false,sourceEdition:slot.sourceEdition});
+        captionsDefault:slot.captionsDefault!==false,sourceEdition:slot.sourceEdition,mode:slot.mode,label:slot.label});
       else Object.assign(media,{image:base+'image',alt:slot.alt});
     }
-    capabilities[id]={...capabilities[id],media};
+    capabilities[id]={...capabilities[id],media,approvedPreview:media.mode==='preview'};
   }
   return {options:{capabilities,hidden,overrides,order},details,style};
 }
@@ -87,6 +112,7 @@ export async function state(ctx,id){
   out.modules=ctx.registry.order.map(key=>({id:key,name:ctx.registry.products[key].name,listed:all.get('listing:'+key)?.value!==false}));
   out.hasLink=!!ctx.registry.products[id].url;
   out.planned=ctx.registry.products[id].status==='planned';
+  out.previewOnly=out.planned&&ctx.registry.filmExceptions[id]?.mode==='preview';
   out.restricted=!!scope(ctx,id);
   out.mediaEnabled=!!ctx.env.PORTAL_FILES&&out.mediaLimit>0;
   out.incompatible=!!out.film.value&&out.film.value.appliesTo!==out.edition;
@@ -152,7 +178,9 @@ async function validate(ctx,key,value){
       400,'请不要在说明中加入网址、邮箱或私有地址。业务入口使用已核准的链接。');
     return copy;
   }
-  need(product.status!=='planned',403,'待上线项目不开放此能力');
+  const imported=kind==='film'&&value?.receipt?await approvedFilm(ctx,id,value):null;
+  const trailer=kind==='film'&&ctx.registry.filmExceptions[id]?.mode==='preview';
+  need(product.status!=='planned'||(trailer&&(value===null||!!imported)),403,'待上线项目不开放此能力');
   if(value===null)return null;
   need(value&&(value.scope==='public'||value.scope==='members'&&scope(ctx,id)),400,'请核实展示范围');
   const make=async part=>{
@@ -162,6 +190,12 @@ async function validate(ctx,key,value){
     return asset.id;
   };
   if(kind==='picture')return {scope:value.scope,image:await make('image'),alt:clean(value.alt,120)};
+  if(value.receipt){
+    need(permittedFilm(ctx.registry,id,value,imported),422,'此版本未获相应的演示许可');
+    for(const key of ['video','poster','captions'])await make(key);
+    return imported;
+  }
+  need(!value.mode||value.mode==='standard',422,'特殊演示仅能从已核准的历史版本恢复');
   need(value.appliesTo===currentEdition(ctx,id)&&Number.isFinite(value.duration)&&value.duration>0&&value.duration<86400,422,'请核对片源时长和适用版本');
   need(value.captionsDefault===undefined||typeof value.captionsDefault==='boolean',422,'请核对字幕默认状态');
   const sourceEdition=value.sourceEdition??'';
@@ -241,13 +275,14 @@ export async function media(ctx,route,privatePreview=false){
     need(route.length===4,404);
     const [module,kind,version,name]=route;
     id=module;family=kind;part=name;
-    need(valid(ctx,id)&&['film','picture'].includes(family)&&ctx.registry.products[id].status!=='planned',404);
+    need(valid(ctx,id)&&['film','picture'].includes(family),404);
+    if(ctx.registry.products[id].status==='planned')need(family==='film'&&ctx.registry.filmExceptions[id]?.mode==='preview',404);
     record=await head(ctx,family+':'+id);
     need(String(record.revision)===version&&record.revision>0&&canView(ctx,id,record.value),404,'该素材不可用');
     need((await head(ctx,'listing:'+id)).value,404,'未找到产品');
   }
   need(record.value&&(family==='film'?['poster','captions','video'].includes(part):family==='picture'&&part==='image'),404);
-  if(family==='film')need(record.value.appliesTo===currentEdition(ctx,id),404);
+  if(family==='film')need(permittedFilm(ctx.registry,id,record.value,await approvedFilm(ctx,id,record.value)),404);
   const asset=await resource(ctx,id,part,record.value[part],record.value.scope);
   const requestRange=part==='video'?request.headers.get('Range'):null;
   const slice=requestRange?range(requestRange,asset.bytes):null;

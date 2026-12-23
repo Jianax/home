@@ -13,7 +13,7 @@ const text=v=>typeof v==='string'&&v.trim().length>0;
 export function createRegistry(entries){
   assert(Array.isArray(entries)&&entries.length,'directory');
   const products=Object.create(null),editions=Object.create(null),policies=Object.create(null);
-  const scopeLabels=Object.create(null);
+  const scopeLabels=Object.create(null),filmExceptions=Object.create(null);
   for(const entry of entries){
     const {id,product:p,publication,access}=entry||{};
     assert(typeof id==='string'&&/^[a-z][a-z0-9-]{0,39}$/.test(id)&&!Object.hasOwn(Object.prototype,id)&&!Object.hasOwn(products,id),id);
@@ -32,11 +32,18 @@ export function createRegistry(entries){
       assert(access===undefined&&!p.requestable&&!p.download,id);
       if(p.status==='planned')assert(!p.url&&!p.action&&!publication.video&&!publication.image&&!publication.captions&&!publication.poster,id);
     }
+    if(publication.filmException){
+      const f=publication.filmException;
+      assert(text(f.label)&&typeof f.sourceEdition==='string'&&
+        ((f.mode==='preview'&&p.status==='planned')||(f.mode==='historical'&&p.status==='member'&&f.sourceEdition&&f.sourceEdition!==publication.edition)),id);
+      filmExceptions[id]=Object.freeze({...f});
+    }
     products[id]=Object.freeze({...p});
     editions[id]=publication.edition||('page-'+publication.revision);
   }
   return Object.freeze({products:Object.freeze(products),order:Object.freeze(entries.map(e=>e.id)),
-    editions:Object.freeze(editions),policies:Object.freeze(policies),scopeLabels:Object.freeze(scopeLabels)});
+    editions:Object.freeze(editions),policies:Object.freeze(policies),scopeLabels:Object.freeze(scopeLabels),
+    filmExceptions:Object.freeze(filmExceptions)});
 }
 
 export const entries=Object.freeze([
