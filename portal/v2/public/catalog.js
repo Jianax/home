@@ -14,6 +14,7 @@ export function overview(){
  const tidy=document.documentElement.dataset.appearance==='calm'?()=>{}:ambient($('#light'),$('#motion'),reduce);
  const media=$('#more');
  const onScroll=()=>{
+   document.body.classList.toggle('scrolled',scrollY>1);
    const read=media.getBoundingClientRect().top<=header.offsetHeight+65;
    if(read!==document.body.classList.contains('reading')){
      document.body.classList.toggle('reading',read);

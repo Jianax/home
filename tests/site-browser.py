@@ -66,6 +66,13 @@ def check(args):
                 visible: Array.from(document.querySelectorAll('.choices button')).filter(b=>b.getBoundingClientRect().right<=innerWidth).length})''')
             views[str(w)]=bounds;assert bounds['height']<=h+1 and bounds['width']<=w+1,bounds
         note('Product chooser fits both viewports, with further content directly beneath it')
+        tab.evaluate('window.scrollTo(0, 360)')
+        tab.wait_for_timeout(370)
+        assert tab.evaluate("scrollY>100&&getComputedStyle(document.getElementById('mast')).backgroundColor!=='rgba(0, 0, 0, 0)'"),'Sticky header is transparent above moving text'
+        shot('partial-scroll')
+        tab.evaluate('window.scrollTo(0, 0)')
+        tab.wait_for_timeout(350)
+        note('Header retains contrast between the product and the first detail section')
         role('切换浅色模式').click();dark('light');shot('light')
         tab.reload();home_name('clinical');dark('light');tab.emulate_media(color_scheme='dark');dark('light')
         role('切换深色模式').click();dark()

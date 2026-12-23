@@ -4,6 +4,8 @@ body:not(.inside) #mast{position:sticky;top:0;z-index:8;transition:background .2
 body:not(.reading):not(.inside) .head-return{display:none!important}
 body.reading #mast,body.inside #mast{background:color-mix(in srgb,var(--paper,#f6fcfc) 95%,transparent);backdrop-filter:blur(12px);border-color:var(--fine)}
 [data-theme=dark] body:is(.inside,.reading) #mast{background:#08141bf2}
+body.scrolled:not(.inside) #mast{background:#f6fcfc;transition:none}
+[data-theme=dark] body.scrolled:not(.inside) #mast{background:#08141b}
 body.reading #motion{display:none}
 body.reading #light{opacity:0}
 body.reading .atmosphere{background:var(--canvas,#f6fbfc)}
