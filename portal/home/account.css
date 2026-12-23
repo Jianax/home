@@ -1,0 +1,40 @@
+.account-page{padding:clamp(28px,6vh,65px) 0 85px;max-width:1190px}
+.account-page h1{font-size:clamp(30px,3vw,45px);font-weight:650;letter-spacing:-.04em;line-height:1.3;overflow-wrap:anywhere}
+.account-page h2{font-size:clamp(20px,1.65vw,28px);margin:0 0 16px;font-weight:600;overflow-wrap:anywhere}
+.account-page :is(.primary,.text-link){font-size:15px;line-height:1.45;height:auto;min-height:42px}
+.account-page .primary{padding:10px 20px}
+.account-page .text-link{gap:7px}
+.account-page .form-help{margin:14px 0 22px;max-width:64em}
+.form-error{font-size:15px;color:light-dark(#a32c10,#ffb793);line-height:1.6}
+.form-error:not([hidden]){padding:10px 0}
+.portal-form fieldset{margin:0;padding:0;min-width:0;border:0}
+.portal-form fieldset:not([hidden]){display:grid;gap:16px}
+.portal-form label.check-line{display:flex;align-items:center;gap:11px;cursor:pointer;font-weight:400}
+.check-line input{width:17px;height:17px;accent-color:var(--main);flex:none}
+.user-actions{display:grid}
+.user-actions button{padding:14px 0;border-bottom:1px solid var(--fine);gap:14px;font-size:17px}
+.user-actions button .glyph{margin-left:0}
+.staff-tabs{display:flex;align-items:end;gap:clamp(18px,4vw,60px);margin:28px 0;border-bottom:1px solid var(--fine);overflow-x:auto}
+.staff-tabs button{color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;font-size:16px;padding:0 2px 17px}
+.staff-tabs button[aria-current=page]{border-color:var(--main);color:var(--main);font-weight:650}
+.staff-tabs button:focus-visible{outline-offset:-3px}
+.staff-split,.staff-row,.staff-filters{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.staff-split,.staff-row{justify-content:space-between}
+.staff-split h2{margin:0}
+.staff-row{border-bottom:1px solid var(--fine);padding:18px 0;font-size:16px;line-height:1.5}
+.staff-row>span{color:var(--muted)}
+.staff-row>div:first-child{flex:1;min-width:190px}
+.staff-row b,.member-option b{font-weight:600;overflow-wrap:anywhere}
+.staff-row small,.member-option small{display:block;color:var(--muted);margin-top:5px;font-size:13px;overflow-wrap:anywhere}
+.staff-grid{display:grid;grid-template-columns:minmax(220px,30%) minmax(0,1fr);gap:6%}
+.staff-grid>aside{border-right:1px solid var(--fine);padding-right:24px;max-height:68vh;overflow:auto}
+.member-option{display:block;width:100%;text-align:left;padding:14px 16px;line-height:1.55;border-radius:10px}
+.member-option:is(:hover,[aria-pressed=true]){background:var(--active);color:var(--main)}
+.staff-filters{align-items:flex-end}
+.staff-filters label{display:grid;gap:8px;min-width:125px;font-size:14px;color:var(--muted);flex:1}
+.staff-filters select{width:100%;line-height:1.5;min-height:44px;border:1px solid var(--fine);border-radius:10px;color:var(--ink);padding:7px 10px;background:var(--paper,#fff)}
+.staff-table{max-width:100%;overflow-x:auto}
+.staff-table table{width:100%;border-collapse:collapse;min-width:700px}
+.staff-table :is(th,td){font-size:14px;text-align:left;border-bottom:1px solid var(--fine);padding:14px 6px;line-height:1.6}
+.staff-table th{color:var(--muted);font-weight:500}
+@media(max-width:760px){.staff-grid{grid-template-columns:1fr;gap:26px}.staff-grid>aside{max-height:235px;padding:0;border:none;border-bottom:1px solid var(--fine)}.account-page{padding-top:26px}.staff-row{font-size:15px;padding:15px 0}.staff-tabs button{font-size:15px}.head-inner button.head-return{display:flex}}

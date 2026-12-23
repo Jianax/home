@@ -47,6 +47,16 @@ export async function showProduct(id,standalone=false){
     if(standalone)wirePlayer(host,mod.hero);
     stop=mod.mount?.(host,p);
     host.dataset.loaded=id;
+    if(S.user&&!S.user.changeRequired&&p.status!=='planned'){
+      const observer=new IntersectionObserver(entries=>{
+        if(entries.some(e=>e.isIntersecting)){
+          observer.disconnect();
+          fetch('/api/portal/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({module:id})}).catch(()=>{});
+        }
+      },{rootMargin:'0px 0px -20% 0px'});
+      observer.observe(host);
+      const previous=stop;stop=()=>{observer.disconnect();previous?.()};
+    }
   }catch{
     if(!stillHere())return;
     if(hero)hero.innerHTML='<div class="module-fallback">'+esc(S.items[id].short)+'</div>';

@@ -36,6 +36,12 @@ export async function portalApi(request,env,project){
       check(ctx,'review:workspace');throw new Problem(503,'个人空间暂未接通');
     }
     if(path.startsWith('admin/')){
+      if(path==='admin/panel.js'&&method==='GET'){
+        check(ctx,'admin');
+        const file=await env.ASSETS.fetch(new URL('/private/panel.js',request.url));
+        need(file.ok,503,'管理工具暂不可用');
+        return new Response(file.body,{headers:{'Content-Type':'text/javascript;charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+      }
       need(method!=='PUT',405);
       return await admin(ctx,path.slice(6),method==='POST'?await content(request):null,url.searchParams);
     }

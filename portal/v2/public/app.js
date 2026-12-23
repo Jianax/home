@@ -3,6 +3,7 @@ import {overview,step,selectItem} from './catalog.js';
 import {showProduct,clearProduct} from './story.js';
 import {search,directory} from './directory.js';
 import {showAccount,requestAccount,login,work,logout,accountRoute} from './account.js';
+import {monitor} from './client.js';
 
 let ready=false,epoch=0,scene=0;
 function leave(){
@@ -124,6 +125,8 @@ async function boot(){
     if(epoch!==version)return;
     loadCatalog(data);
     S.connected=!!data.connected;S.user=data.viewer||null;S.current=ids()[0]||'';
+    S.retention=data.retention;
+    monitor();
     if(location.pathname==='/catalog')history.replaceState(null,'','/#catalog'+location.search);
     if(location.pathname.startsWith('/modules/'))history.replaceState(null,'','/#intro/'+location.pathname.split('/')[2]);
     ready=true;await route();
