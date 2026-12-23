@@ -22,6 +22,26 @@ function stylesheet(id){
   document.head.append(link);
   return {link,ready};
 }
+// One player owns the playhead, captions and pause state for both entry paths.
+function detailPlayback(hero,id){
+  const video=hero?.querySelector('video');
+  const back=document.querySelector('#mast .head-return');
+  if(!video||!back||video.error)return;
+  const button=document.createElement('button');
+  button.type='button';button.className='watch-intro';
+  button.setAttribute('aria-label','播放介绍片');
+  button.innerHTML=icon('play')+'<span>播放介绍片</span>';
+  button.onclick=()=>{
+    if(!video.isConnected||video.error)return;
+    S.navigate('home/'+id);
+    video.scrollIntoView({block:'nearest',behavior:'instant'});
+    video.play().then(()=>video.focus({preventScroll:true})).catch(()=>{video.controls=true});
+  };
+  back.after(button);
+  const dispose=()=>button.remove();
+  video.addEventListener('error',dispose,{once:true});
+  return dispose;
+}
 export async function showProduct(id,standalone=false){
   const host=$('#more'),hero=$('#stage .visual'),token=++sequence;
   if(!host||!S.items[id])return;
@@ -38,6 +58,7 @@ export async function showProduct(id,standalone=false){
     ]);
     if(!stillHere()||p.id!==id)return;
     const lead=standalone?'<div class="standalone-lead"><h1>'+esc(p.name)+'</h1><p>'+esc(p.summary)+'</p>'+renderAction(id)+'</div>':'';
+    S.items[id].media=p.media;
     if(hero){hero.innerHTML=visual(id,mod.hero);wirePlayer(hero,mod.hero)}
     const media=p.media||{};
     const picture=media.image?'<figure class="approved-art"><img src="'+esc(media.image)+'" alt="'+esc(media.alt)+'"><figcaption>'+esc(media.alt)+'</figcaption></figure>':'';
@@ -53,7 +74,9 @@ export async function showProduct(id,standalone=false){
     host.innerHTML=lead+blockOrder.map(k=>parts[k]||'').join('')+
       '<footer>'+button('back',icon('left')+(history.state?.source==='catalog'?'回到筛选结果':'回到顶部'),'text-link')+editing+button('directory','浏览全部产品'+icon('layers'),'text-link')+'</footer>';
     if(standalone)wirePlayer(host,mod.hero);
-    stop=mod.mount?.(host,p);
+    const closeView=mod.mount?.(host,p);
+    const closePlayback=detailPlayback(hero,id);
+    stop=()=>{closePlayback?.();closeView?.()};
     host.dataset.loaded=id;
     if(S.user&&!S.user.changeRequired&&p.status!=='planned'){
       const observer=new IntersectionObserver(entries=>{

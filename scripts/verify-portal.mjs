@@ -36,9 +36,11 @@ for(const part of ['api','base','credentials','identity','administration','space
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const file of files.filter(name=>/\.(?:html|m?js|css|json)$/.test(name))){
+ assert.doesNotMatch(read(file),/SCREENING_FILES|__screening|JCLAW-宣传素材|media[\\/]selection\.json|_ready[\\/]/i,'Preview-only input in '+file);
  assert.doesNotMatch(read(file),/@example\.test|本机演练|jclaw_isolated|lab:code|sample-r[23]|provisionOwner|\.sqlite\b|secret=|-----BEGIN .*PRIVATE KEY-----|\.scratch[\/\\]|[.]webm\b/i,'Unexpected private or test string in '+file);
 }
 for(const id of order){
+  assert.equal((await get('/__screening/'+id+'/video')).status,404);
   assert.equal((await get('/modules/'+id+'/manifest.mjs')).status,404);
   assert.equal((await get('/modules/'+id+'/detail.js')).status,200);
   assert.equal((await get('/modules/'+id+'/style.css')).status,200);

@@ -28,7 +28,7 @@ export function connectCaptions(video,button){
     button.disabled=!loaded;
     button.setAttribute('aria-pressed',String(on&&!!loaded));
     button.title=on?'关闭外挂中文字幕':'开启外挂中文字幕';
-    button.querySelector('b').textContent=loaded?(on?'字幕已开':'字幕已关'):(tag.readyState>=2?'字幕不可用':'加载字幕');
+    button.querySelector('b').textContent=loaded?(on?'外挂字幕已开':'外挂字幕已关'):(tag.readyState>=2?'字幕不可用':'加载字幕');
   }
   button.onclick=()=>{track.mode=track.mode==='showing'?'hidden':'showing';sync()};
   tag.addEventListener('load',sync);tag.addEventListener('error',sync);
@@ -48,7 +48,7 @@ export function visual(id,exhibit){
     trackMarkup(m.captions,m.captionsDefault!==false)+'</video>'+
     '<button class="movie-play" aria-label="播放'+esc(S.items[id].name)+'介绍">'+icon('play')+'</button>'+
     '<span class="duration">'+icon('play')+'产品介绍 <i></i> <time>'+seconds(m.duration||0)+'</time></span></div>'+
-    '<div class="clip-meta"><span>'+(m.sourceEdition?'v'+esc(m.sourceEdition)+' 版本演示':'产品介绍')+'</span>'+(m.captions?captionButton():'')+'</div>';
+    '<div class="clip-meta"><span>'+(m.label?esc(m.label):m.sourceEdition?'v'+esc(m.sourceEdition)+' 版本演示':'产品介绍')+'</span>'+(m.captions?captionButton():'')+'</div>';
   return picture(id,exhibit);
 }
 function picture(id,exhibit){
