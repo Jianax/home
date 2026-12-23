@@ -11,6 +11,11 @@ const privacy=()=>note('站长可见登录、权限、操作结果、最近活�
 
 const address=(name='',emailOnly=true)=>'<label>邮箱<input id="username" type="'+(emailOnly?'email':'text')+'" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" maxlength="254" required value="'+esc(name)+'"></label>';
 const error=message=>Object.assign(new Error(message),{status:400});
+const minimum=()=>S.passwordMinimum?'密码至少需要 '+S.passwordMinimum+' 个字符。':'';
+function checkNewPassword(next){
+  if(next!==$('#again').value)throw error('两次输入的新密码不同');
+  if(S.passwordMinimum&&[...next].length<S.passwordMinimum)throw error(minimum());
+}
 export function login(kind='normal',name=''){
   if(kind==='activate')return activate(name);
   const f=form('登录 jclaw',address(name,false)+
@@ -77,15 +82,14 @@ export function setPassword(purpose,proof,name=''){
     bind('help',()=>recovery());return;
   }
   const f=form(purpose==='setup'?'首次设置密码':'重置密码',
-    note('请输入收到这封邮件的邮箱。密码至少 15 个字符，建议使用便于记忆的长句。')+
+    note('请输入收到这封邮件的邮箱。'+minimum())+
     address(name)+password('next','新密码','new-password')+password('again','确认新密码','new-password'),
     '保存并返回登录',action('help','重新申请'));
   $('#username').focus();
   bind('help',()=>recovery($('#username').value));
   f.onsubmit=safe(async()=>{
     const username=$('#username').value.trim(),next=$('#next').value;
-    if(next!==$('#again').value)throw error('两次输入的新密码不同');
-    if([...next].length<15)throw error('密码至少需要 15 个字符。');
+    checkNewPassword(next);
     await request('set-password',{username,next,purpose,proof});
     proof='';f.reset();clearDrafts();
     if(S.user){history.replaceState(null,'','/#login');expire();return}
@@ -96,14 +100,14 @@ export function setPassword(purpose,proof,name=''){
 export function change(first=false){
   const name=S.user?.name||'';
   const f=form(first?'设置个人密码':'修改密码',
-    note('至少 15 个字符，建议使用易记的长句。完成后所有旧会话失效，请用新密码重新登录。')+
+    note(minimum()+'保存后所有旧会话失效，请用新密码重新登录。')+
     '<input hidden autocomplete="username" value="'+esc(name)+'">'+
     password('current',first?'初始密码':'当前密码')+password('next','个人新密码','new-password')+
     password('again','再次输入新密码','new-password'),'保存新密码',action('logout','退出'));
   bind('logout',logout);
   f.onsubmit=safe(async()=>{
     const next=$('#next').value;
-    if(next!==$('#again').value)throw Object.assign(Error('两次输入的新密码不同'),{status:400});
+    checkNewPassword(next);
     await request('password',{current:$('#current').value,next});
     f.reset();clearDrafts();S.user=null;
     $('#mast .apply').textContent='申请';

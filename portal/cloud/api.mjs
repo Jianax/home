@@ -1,4 +1,5 @@
 import {context,publicUser,login,password,logout,requestReset,setEmailPassword} from './identity.mjs';
+import {minimumPasswordLength} from './credentials.mjs';
 import {check,content,json,need,Problem,event,sql} from './base.mjs';
 import {admin} from './administration.mjs';
 import {space} from './space.mjs';
@@ -31,7 +32,7 @@ async function catalog(ctx,request,project){
       item.workspace={kinds:permissions.kinds};
     }
   }
-  return json(data.items?{...data,style,connected:true,viewer:publicUser(ctx),retention:ctx.retention}:data);
+  return json(data.items?{...data,style,connected:true,viewer:publicUser(ctx),retention:ctx.retention,minimumPasswordLength}:data);
 }
 
 export async function portalApi(request,env,project,registry){

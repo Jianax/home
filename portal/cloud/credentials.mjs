@@ -23,6 +23,7 @@ export function emailAddress(value){
   return text.toLowerCase();
 }
 const COST=600000;
+export const minimumPasswordLength=8;
 // No temporary password is created or delivered for mailbox invitations.
 export const lockedAccount=()=>({salt:generate(),verifier:generate(),cost:COST});
 export async function emailDigest(email,purpose,proof){
@@ -40,7 +41,7 @@ async function derive(password,salt,cost){
 }
 export async function credentials(value,initial=false){
   need(typeof value==='string'&&value.trim().length>0&&value.length<=256,400,'请填写有效口令');
-  if(!initial)need([...value].length>=15,400,'个人密码至少需要 15 个字符');
+  if(!initial)need([...value].length>=minimumPasswordLength,400,'个人密码至少需要 '+minimumPasswordLength+' 个字符');
   const salt=generate();
   return {salt,cost:COST,verifier:to64(await derive(value,salt,COST))};
 }

@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as identities from '../portal/cloud/credentials.mjs';
 
+test('personal passwords require eight code points in every new credential',async()=>{
+  const seven='界'.repeat(6)+'😀';
+  const eight=seven+'x';
+  await assert.rejects(identities.credentials(seven),e=>e.status===400);
+  const row=await identities.credentials(eight);
+  assert.equal(identities.minimumPasswordLength,8);
+  assert.equal(row.cost,600000);
+  assert.equal(await identities.validPassword(eight,row),true);
+  assert.equal(await identities.validPassword(seven,row),false);
+  await assert.rejects(identities.credentials(' '.repeat(8)),e=>e.status===400);
+});
+
 test('email identities use one login spelling and preserve distinct mailbox tags',()=>{
   assert.equal(identities.username('  First.Last+Study@Research.Example  '),'first.last+study@research.example');
   assert.equal(identities.username('a@dept.research.example'),'a@dept.research.example');

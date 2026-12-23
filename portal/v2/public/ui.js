@@ -28,6 +28,7 @@ export const S={
 };
 export const config={contact:'hello@jclaw.top',tv:'/tv/'};
 export function loadCatalog(data){
+  if(Number.isSafeInteger(data.minimumPasswordLength))S.passwordMinimum=data.minimumPasswordLength;
   S.items=Object.fromEntries(data.items.map(item=>[item.id,item]));
   S.order=(data.order||Object.keys(S.items)).filter(k=>Object.hasOwn(S.items,k));
 }
