@@ -6,7 +6,8 @@
 #secure-form .form-help{margin:0;font-size:14px;line-height:1.65}
 .account-note{display:block;padding:13px 0 0;font-size:13px;line-height:1.65;color:var(--muted)}
 .login-meta{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.login-meta button,.link-helper{color:var(--main);font-size:14px;line-height:1.5}
+.login-secret{display:grid;gap:8px;min-width:0}
+.login-meta button{color:var(--main);font-size:14px;line-height:1.5}
 #secure-form .pass-enter{width:100%;justify-content:center}
 @media(max-width:480px){
   .head-inner nav:has(.head-login){gap:clamp(4px,1.5vw,8px)}

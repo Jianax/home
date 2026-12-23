@@ -14,8 +14,8 @@ const error=message=>Object.assign(new Error(message),{status:400});
 export function login(kind='normal',name=''){
   if(kind==='activate')return activate(name);
   const f=form('登录 jclaw',address(name,false)+
-    '<label><span class="login-meta">密码<button type="button" data-task="help">忘记密码</button></span>'+
-    '<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>',
+    '<div class="login-secret"><div class="login-meta"><label for="password">密码</label><button type="button" data-task="help">忘记密码</button></div>'+
+    '<input id="password" type="password" autocomplete="current-password" required maxlength="256"></div>',
     '登录',action('switch','首次激活'));
   f.querySelector('button[type=submit]').classList.add('pass-enter');
   f.querySelector(name?'#password':'#username').focus();
