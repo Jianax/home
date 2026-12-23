@@ -76,7 +76,8 @@ export function mast(kind){
   '<nav aria-label="主导航"><button type="button" class="search" data-do="search" aria-label="搜索产品">'+icon('search')+'<span>搜索产品</span><kbd>Ctrl K</kbd></button>'+
   '<a href="/tv/" class="tv" aria-label="JCLAW TV">'+icon('tv')+'</a>'+
   '<button id="theme" aria-label="切换主题" data-do="theme"></button>'+
-  '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name||'申请')+'</span></button></nav></div>';
+  (S.connected&&!S.user?'<button type="button" class="head-login" aria-label="登录账户" data-do="login">登录</button>':'')+
+  '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name?.split('@')[0]||'申请')+'</span></button></nav></div>';
   header.classList.toggle('interior',!home);theme();
 }
 export function renderAction(id){

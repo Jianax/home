@@ -5,6 +5,14 @@ import {search,directory} from './directory.js';
 import {showAccount,requestAccount,login,work,logout,accountRoute} from './account.js';
 import {monitor} from './client.js';
 
+// Keep a setup link out of the URL, history and catalog routes. No GET ever consumes an invitation.
+function takeLink(){
+  const link=/^#(setup|reset)(?:\/(.*))?$/.exec(location.hash);
+  if(!link)return null;
+  history.replaceState(null,'','/');
+  return {purpose:link[1],proof:/^[-\w]{43}$/.test(link[2]||'')?link[2]:''};
+}
+let entry=takeLink();
 let ready=false,epoch=0,scene=0;
 function leave(){
   pauseFilm();S.leave();S.leave=()=>{};S.themeHook=()=>{};closeSheet();
@@ -28,6 +36,8 @@ function focusMore(){
 async function route(){
   if(!ready)return;
   const generation=++scene;
+  const link=entry||takeLink();
+  entry=null;
   const [page,id]=location.hash.slice(1).split('?')[0].split('/');
   const intro=page==='intro'&&exists(id);
   const same=intro&&S.current===id&&$('#more')?.dataset.loaded===id;
@@ -69,6 +79,13 @@ async function route(){
   const key=history.state?.focusOn;
   const focus=key?$$('[data-result],.choices [data-slide]').find(el=>el.dataset.result===key||el.dataset.slide===key):null;
   (focus||root).focus({preventScroll:true});
+  if(S.connected&&link){
+    const access=await import('./access.js');
+    if(scene===generation)access.setPassword(link.purpose,link.proof);
+  }else if(S.connected&&page==='login'){
+    history.replaceState(null,'','/');
+    if(S.user)showAccount();else login();
+  }
 }
 const commands={
   close:closeSheet,

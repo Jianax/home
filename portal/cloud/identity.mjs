@@ -1,10 +1,10 @@
 import {sql,rows,one,batch,gate,check,need,json,event,uuid,Problem} from './base.mjs';
-import {validPassword,credentials,username,generate,digest} from './credentials.mjs';
+import {validPassword,credentials,username,generate,digest,emailAddress,emailDigest} from './credentials.mjs';
 
 const sessionName='__Host-jclaw';
 const cookie=(value,seconds)=>sessionName+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='+seconds;
 export const clearCookie=()=>cookie('',0);
-const bad='用户名、密码或激活凭证无效';
+const bad='邮箱或密码不正确，或账户尚未激活';
 const device=ua=>{
   const browser=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'浏览器';
   return browser+' · '+(/Mobile|Android/i.test(ua)?'移动设备':'电脑');
@@ -67,6 +67,44 @@ export async function login(ctx,body){
   jobs.push(sql(db,'DELETE FROM activity WHERE at<?',now-ctx.retention*86400000));
   await batch(db,jobs);
   return json({changeRequired:limited},200,{'Set-Cookie':cookie(session,seconds)});
+}
+// A request alone must not change credentials, end sessions, issue a link or reveal who has an account.
+export async function requestReset(ctx,body){
+  const name=emailAddress(body.username);
+  await throttle(ctx,'help-client:'+(ctx.request.headers.get('CF-Connecting-IP')||'local'),12);
+  await throttle(ctx,'help:'+name,3);
+  const user=await one(ctx.db,"SELECT id FROM accounts WHERE username=? AND status IN ('pending','active')",name);
+  if(user)await event(ctx.db,null,'password-request',user.id).run();
+  return json({received:true});
+}
+// Only a pre-existing, individually invited account can use this. Roles and grants never come from the form.
+export async function setEmailPassword(ctx,body){
+  const {db,request}=ctx,name=emailAddress(body.username);
+  const error='邮箱或设置链接无效，可能已过期或使用过。';
+  await throttle(ctx,'link-client:'+(request.headers.get('CF-Connecting-IP')||'local'),32);
+  await throttle(ctx,'link:'+name,12);
+  const key=await emailDigest(name,body.purpose,body.proof);
+  const status=body.purpose==='setup'?'pending':'active';
+  const user=await one(db,`SELECT a.id,a.revision,a.salt,a.verifier,a.cost FROM accounts a
+    JOIN activations v ON v.user_id=a.id WHERE a.username=? AND a.status=?
+    AND v.digest=? AND v.used IS NULL AND v.expires>?`,name,status,key,Date.now());
+  need(user,400,error);
+  need(!ctx.auth||ctx.auth.id===user.id,409,'请先退出当前登录的其他账号。');
+  need(typeof body.next==='string'&&body.next.trim().toLowerCase()!==name&&body.next!==body.proof,400,'请使用独立的个人密码');
+  const next=await credentials(body.next);
+  if(status==='active')need(!await validPassword(body.next,user),400,'请使用不同的新密码');
+  const now=Date.now();
+  await batch(db,[
+    gate(db,`EXISTS(SELECT 1 FROM accounts a JOIN activations v ON a.id=v.user_id
+      WHERE a.id=? AND a.username=? AND a.revision=? AND a.status=? AND v.digest=? AND v.used IS NULL AND v.expires>?)`,
+      user.id,name,user.revision,status,key,now),
+    sql(db,'UPDATE activations SET used=? WHERE user_id=?',now,user.id),
+    sql(db,`UPDATE accounts SET status='active',salt=?,verifier=?,cost=?,activated=COALESCE(activated,?),
+      revision=revision+1 WHERE id=?`,next.salt,next.verifier,next.cost,now,user.id),
+    sql(db,'UPDATE sessions SET ended=? WHERE user_id=? AND ended IS NULL',now,user.id),
+    event(db,user.id,status==='pending'?'activated':'password-reset')
+  ]);
+  return json({loginRequired:true},200,{'Set-Cookie':clearCookie()});
 }
 export async function logout(ctx){
   if(ctx.auth)await batch(ctx.db,[

@@ -1,4 +1,4 @@
-import {context,publicUser,login,password,logout} from './identity.mjs';
+import {context,publicUser,login,password,logout,requestReset,setEmailPassword} from './identity.mjs';
 import {check,content,json,need,Problem,event,sql} from './base.mjs';
 import {admin} from './administration.mjs';
 import {space} from './space.mjs';
@@ -71,6 +71,8 @@ export async function portalApi(request,env,project,registry){
     if(method==='POST'){
       const data=await content(request);
       if(path==='login')return await login(ctx,data);
+      if(path==='reset-request')return await requestReset(ctx,data);
+      if(path==='set-password')return await setEmailPassword(ctx,data);
       if(path==='password')return await password(ctx,data);
       if(path==='logout')return await logout(ctx);
       if(path==='visit'){

@@ -1,5 +1,5 @@
 import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,Problem} from './base.mjs';
-import {credentials,invitation,username} from './credentials.mjs';
+import {credentials,invitation,username,emailAddress,emailInvitation,lockedAccount} from './credentials.mjs';
 const capability=(ctx,id)=>typeof id==='string'?ctx.registry.policies[id]?.scope:null;
 const version=v=>need(Number.isSafeInteger(v)&&v>0);
 const timeNow=()=>Date.now();
@@ -7,7 +7,7 @@ const userGate=(db,id,revision)=>gate(db,"EXISTS(SELECT 1 FROM accounts WHERE id
 
 async function receive(ctx,b){
   const {db,auth:a}=ctx;
-  const name=username(b.username);
+  const name=a.username.includes('@')?emailAddress(b.username):username(b.username);
   need(/^JC-[A-Z0-9]{16}$/.test(b.ref)&&capability(ctx,b.module),400,'请使用邮件中的申请编号和已开放的模块');
   const id=uuid(),now=timeNow();
   await batch(db,[guard(ctx,'admin'),
@@ -43,8 +43,9 @@ async function decide(ctx,b){
       jobs.push(userGate(db,current.id,current.revision),sql(db,'UPDATE accounts SET revision=revision+1 WHERE id=?',account));
     }else{
       need(!b.match,409,'关联的账号已发生变化');
-      const record=await credentials(b.initial,true);
-      account=uuid();invite=await invitation();
+      const byEmail=r.username.includes('@');
+      const record=byEmail?lockedAccount():await credentials(b.initial,true);
+      account=uuid();invite=byEmail?await emailInvitation(r.username,'setup'):await invitation();
       jobs.push(sql(db,"INSERT INTO accounts(id,username,owner,status,salt,verifier,cost,created) VALUES(?,?,0,'pending',?,?,?,?)",account,r.username,record.salt,record.verifier,record.cost,now));
       jobs.push(sql(db,'INSERT INTO activations(user_id,digest,expires) VALUES(?,?,?)',account,invite.hashed,invite.expires));
     }
@@ -54,13 +55,13 @@ async function decide(ctx,b){
   jobs.push(sql(db,'UPDATE receipts SET status=?,revision=revision+1,reviewer=?,changed=?,account_id=? WHERE id=?',b.state,a.id,now,account,r.id));
   jobs.push(event(db,a.id,b.state,account,r.module,r.id));
   await batch(db,jobs);
-  return json({account,status:b.state,...(invite?{proof:invite.proof,expires:invite.expires}:{})});
+  return json({account,status:b.state,...(invite?{proof:invite.proof,expires:invite.expires,purpose:invite.purpose}:{})});
 }
 
 async function manage(ctx,task,b){
   const {db,auth:a}=ctx;
   need(validId(b.id));version(b.revision);
-  const user=await one(db,'SELECT id,status,owner,activated,revision FROM accounts WHERE id=?',b.id);
+  const user=await one(db,'SELECT id,username,status,owner,activated,revision FROM accounts WHERE id=?',b.id);
   need(user,404,'账号不存在');need(!user.owner,403,'唯一站长受保护');
   need(user.revision===b.revision,409,'成员已更新，请刷新');
   const jobs=[guard(ctx,'admin'),userGate(db,b.id,b.revision)],now=timeNow();
@@ -86,26 +87,34 @@ async function manage(ctx,task,b){
     }
   }else if(task==='recover'){
     need(b.verified===true&&user.status!=='disabled',400,'请先核实身份和账号状态');
-    invite=await invitation();
-    const next=await credentials(b.initial,true);
-    jobs.push(sql(db,"UPDATE accounts SET status='pending',activated=NULL,salt=?,verifier=?,cost=? WHERE id=?",next.salt,next.verifier,next.cost,user.id));
+    if(user.username.includes('@')){
+      invite=await emailInvitation(user.username,user.status==='active'?'reset':'setup');
+      action='mail-link-issued';
+    }else{
+      invite=await invitation();
+      const next=await credentials(b.initial,true);
+      jobs.push(sql(db,"UPDATE accounts SET status='pending',activated=NULL,salt=?,verifier=?,cost=? WHERE id=?",next.salt,next.verifier,next.cost,user.id));
+      jobs.push(sql(db,'UPDATE sessions SET ended=? WHERE user_id=? AND ended IS NULL',now,user.id));
+    }
     jobs.push(sql(db,'INSERT OR REPLACE INTO activations(user_id,digest,expires,used) VALUES(?,?,?,NULL)',user.id,invite.hashed,invite.expires));
-    jobs.push(sql(db,'UPDATE sessions SET ended=? WHERE user_id=? AND ended IS NULL',now,user.id));
   }else throw new Problem(404,'未知操作');
   jobs.push(sql(db,'UPDATE accounts SET revision=revision+1 WHERE id=?',user.id),event(db,a.id,action,user.id,module,field));
   await batch(db,jobs);
-  return json({ok:true,...(invite?{proof:invite.proof,expires:invite.expires}:{})});
+  return json({ok:true,...(invite?{proof:invite.proof,expires:invite.expires,purpose:invite.purpose}:{})});
 }
 async function accounts(ctx){
   const {db,auth:a}=ctx,now=Date.now();
   const list=await rows(db,`SELECT u.id,u.username,u.status,u.owner,u.quota,u.revision,u.last_login AS lastLogin,
+    (SELECT MAX(r.at) FROM activity r WHERE r.subject=u.id AND r.action='password-request'
+      AND r.at>? AND r.at>COALESCE((SELECT MAX(s.at) FROM activity s WHERE s.subject=u.id AND
+        s.action IN ('activated','password-reset','mail-link-issued','password-change','disable')),0)) AS resetRequested,
     (SELECT MAX(last_seen) FROM sessions WHERE user_id=u.id) AS lastActive,
     (SELECT COUNT(*) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS sessions,
     (SELECT group_concat(DISTINCT device) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS devices,
     (SELECT group_concat(scope) FROM grants WHERE user_id=u.id) AS scopes,
     (SELECT COALESCE(SUM(bytes),0) FROM space_versions WHERE owner_id=u.id) AS used,
     (SELECT COALESCE(SUM(bytes),0) FROM reservations WHERE owner_id=u.id AND until_ms>?) AS reserved
-    FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now,now,now);
+    FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now-ctx.retention*86400000,now,now,now);
   await batch(db,[guard(ctx,'admin'),event(db,a.id,'account-query',null)]);
   return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels});
 }

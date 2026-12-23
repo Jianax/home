@@ -1,37 +1,97 @@
-import {$,S,root,icon,esc,dialog,closeSheet,button,tip} from './ui.js';
+import {$,S,root,sheet,icon,esc,dialog,closeSheet,button,tip} from './ui.js';
 import {request,action,bind,form,safe,expire,time} from './client.js';
 import {clearDrafts,requestAccount} from './account.js';
 const password=(key,title,autocomplete='current-password')=>'<label>'+title+'<input required type="password" maxlength="256" id="'+key+'" autocomplete="'+autocomplete+'"></label>';
 const note=text=>'<p class="form-help">'+text+'</p>';
 const go=path=>{closeSheet();S.navigate(path)};
+sheet.addEventListener('close',()=>{
+  if(!sheet.open&&sheet.querySelector('#secure-form'))sheet.replaceChildren();
+});
 const privacy=()=>note('站长可见登录、权限、操作结果、最近活动和空间用量，无法通过后台查看私人正文。记录保留 '+S.retention+' 天。');
 
+const address=(name='',emailOnly=true)=>'<label>邮箱<input id="username" type="'+(emailOnly?'email':'text')+'" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" maxlength="254" required value="'+esc(name)+'"></label>';
+const error=message=>Object.assign(new Error(message),{status:400});
 export function login(kind='normal',name=''){
-  const first=kind==='activate';
-  const f=form(first?'首次激活或找回':'登录 jclaw',
-    '<label>用户名<input id="username" value="'+esc(name)+'" autocomplete="username" maxlength="40" required></label>'+
-    password('password',first?'初始密码':'个人密码')+
-    (first?'<label>独立激活凭证<input type="password" required id="proof" autocomplete="one-time-code" maxlength="48"></label>'+
-    note('请使用站长私下交付的一次性凭证。验证后需要设置自己的密码。'):privacy()),first?'核验身份':'登录',
-    action('switch',first?'使用个人密码':'首次激活')+action('help','忘记密码'));
-  f.querySelector('input').focus();
-  bind('switch',()=>login(first?'normal':'activate',$('#username').value));
-  bind('help',recovery);
+  if(kind==='activate')return activate(name);
+  const f=form('登录 jclaw',address(name,false)+
+    '<label><span class="login-meta">密码<button type="button" data-task="help">忘记密码</button></span>'+
+    '<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>',
+    '登录',action('switch','首次激活'));
+  f.querySelector('button[type=submit]').classList.add('pass-enter');
+  f.querySelector(name?'#password':'#username').focus();
+  bind('switch',()=>activate($('#username').value));
+  bind('help',()=>recovery($('#username').value));
   f.onsubmit=safe(async()=>{
     const username=$('#username').value.trim();
-    const body={username,password:$('#password').value};
-    if(first)body.proof=$('#proof').value.trim();
-    const data=await request('login',body);
-    f.reset();clearDrafts();
+    const data=await request('login',{username,password:$('#password').value});
+    f.reset();
     if(data.changeRequired){S.user={name:username,changeRequired:true};return change(true)}
     expire();
   });
 }
-function recovery(){
-  const mail='mailto:hello@jclaw.top?subject='+encodeURIComponent('jclaw 账户找回')+'&body='+encodeURIComponent('你好，我需要找回 jclaw 账户。请联系我核实身份。');
-  dialog('找回账户','<div class="portal-form">'+note('联系站长核实本人身份。核实后，站长会通过独立渠道交付新凭证。请勿通过邮件发送密码或验证码。')+
-    '<div class="form-actions"><a class="primary" href="'+mail+'">打开邮箱</a>'+action('activate','已收到凭证')+'</div>'+note('收件人 hello@jclaw.top。请在邮箱中确认发送。')+'</div>');
-  bind('activate',()=>login('activate'));
+function activate(name){
+  const f=form('首次激活',note('请打开账号邮箱中收到的设置链接，自行设置密码。已有链接也可以粘贴在下方。')+
+    address(name,false)+'<div id="legacy" hidden>'+password('password','初始密码')+'</div>'+
+    '<label><span id="proof-label">设置链接</span><input type="password" id="proof" required autocomplete="off" maxlength="240"></label>',
+    '核验身份',action('switch','返回登录')+action('help','忘记密码'));
+  const sync=()=>{
+    const value=$('#username').value.trim(),legacy=!!value&&!value.includes('@');
+    $('#legacy').hidden=!legacy;$('#password').disabled=!legacy;
+    $('#proof-label').textContent=legacy?'独立激活凭证':'设置链接';
+  };
+  $('#username').onchange=sync;
+  $('#username').addEventListener('input',sync);
+  $('#username').onblur=sync;
+  sync();$('#username').focus();
+  bind('switch',()=>login('normal',$('#username').value));
+  bind('help',()=>recovery($('#username').value));
+  f.onsubmit=safe(async()=>{
+    const username=$('#username').value.trim(),proof=$('#proof').value.trim();
+    if(username.includes('@')){
+      const link=/^https:\/\/www\.jclaw\.top\/#(setup|reset)\/([-\w]{43})$/.exec(proof);
+      if(!link)throw error('请从邮件中完整复制本站的设置链接。');
+      f.reset();return setPassword(link[1],link[2],username);
+    }
+    const data=await request('login',{username,password:$('#password').value,proof});
+    f.reset();
+    if(data.changeRequired){S.user={name:username,changeRequired:true};return change(true)}
+    expire();
+  });
+}
+function recovery(name=''){
+  const f=form('找回密码',note('提交后由站长核实，并将重置链接发至账号邮箱。重置成功前，原密码仍可使用。')+
+    address(name.includes('@')?name:''),'提交重置申请',action('switch','返回登录'));
+  $('#username').focus();
+  bind('switch',()=>login('normal',$('#username').value));
+  f.onsubmit=safe(async()=>{
+    const username=$('#username').value.trim();
+    await request('reset-request',{username});
+    dialog('已收到重置申请','<div class="portal-form">'+note('如果该邮箱对应可用账号，站长核实后会将链接发至该邮箱。请留意收件箱和垃圾邮件。')+
+      '<div class="form-actions">'+action('back-login','返回登录',true)+'</div></div>');
+    bind('back-login',()=>login('normal',username));
+  });
+}
+export function setPassword(purpose,proof,name=''){
+  if(!proof){
+    dialog('链接不完整','<div class="portal-form">'+note('请从邮件中打开完整链接，或重新申请。')+action('help','找回密码')+'</div>');
+    bind('help',()=>recovery());return;
+  }
+  const f=form(purpose==='setup'?'首次设置密码':'重置密码',
+    note('请输入收到这封邮件的邮箱。密码至少 15 个字符，建议使用便于记忆的长句。')+
+    address(name)+password('next','新密码','new-password')+password('again','确认新密码','new-password'),
+    '保存并返回登录',action('help','重新申请'));
+  $('#username').focus();
+  bind('help',()=>recovery($('#username').value));
+  f.onsubmit=safe(async()=>{
+    const username=$('#username').value.trim(),next=$('#next').value;
+    if(next!==$('#again').value)throw error('两次输入的新密码不同');
+    if([...next].length<15)throw error('密码至少需要 15 个字符。');
+    await request('set-password',{username,next,purpose,proof});
+    proof='';f.reset();clearDrafts();
+    if(S.user){history.replaceState(null,'','/#login');expire();return}
+    login('normal',username);
+    $('#secure-form').insertAdjacentHTML('afterbegin',note('密码已保存，请用邮箱和新密码登录。'));
+  });
 }
 export function change(first=false){
   const name=S.user?.name||'';

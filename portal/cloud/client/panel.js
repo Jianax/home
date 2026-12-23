@@ -63,6 +63,25 @@ function clearProof(){
 }
 function deliver(reply,name){
   if(!reply.proof){closeSheet();tip('已处理');return}
+  if(reply.purpose){
+    const link='https://www.jclaw.top/#'+reply.purpose+'/'+reply.proof;
+    const title=reply.purpose==='setup'?'首次设置密码':'重置密码';
+    dialog('发送'+title+'链接','<div class="portal-form">'+hint('请只发到已核实的账号邮箱 '+esc(name)+'。链接仅可使用一次，有效至 '+time(reply.expires)+'（北京时间）。')+
+      hint('选择「打开邮件」会生成草稿。请在邮件应用中核对地址并发送。')+
+      '<label>一次性链接<input readonly type="password" id="one-use" autocomplete="off"></label>'+
+      btns(action('mail','打开邮件',true),action('select','复制链接'),action('done','关闭'))+'</div>');
+    const out=$('#one-use');out.value=link;
+    bind('mail',()=>{location.href='mailto:'+encodeURIComponent(name).replace('%40','@')+'?subject='+encodeURIComponent('jclaw · '+title)+'&body='+
+      encodeURIComponent('请打开以下链接'+title+'。\n\n'+link+'\n\n链接仅可使用一次，有效至 '+time(reply.expires)+'（北京时间）。如果不是你本人申请，请忽略这封邮件。')});
+    bind('select',async()=>{
+      try{await navigator.clipboard.writeText(link);tip('链接已复制，请仅发送至账号邮箱。')}
+      catch{out.type='text';out.select()}
+    });
+    bind('done',closeSheet);
+    sheet.addEventListener('close',clearProof,{once:true});
+    document.addEventListener('visibilitychange',()=>{out.type='password'},{once:true});
+    return;
+  }
   dialog('请私下交付独立凭证','<div class="portal-form">'+hint(esc(name)+'　·　有效至 '+time(reply.expires)+'（北京时间）')+
     hint(proofWarning)+'<label>一次性激活凭证<input readonly id="one-use" autocomplete="off" type="password"></label>'+
     btns(action('select','显示并选中'),action('done','已妥善交付',true))+'</div>');
@@ -83,7 +102,7 @@ function showReceipts(items){
 function receive(){
   const f=form('登记收到的申请',hint('只登记必要信息，请勿粘贴邮件正文或项目资料。')+
     '<label>邮件申请编号<input id="ref" required maxlength="19" placeholder="JC-…" autocomplete="off"></label>'+
-    '<label>约定用户名<input id="target" required autocomplete="off" maxlength="40"></label>'+
+    '<label>账号邮箱<input id="target" required inputmode="email" type="'+(S.user.name.includes('@')?'email':'text')+'" autocomplete="off" autocapitalize="none" maxlength="254"></label>'+
     '<label>申请产品<select id="target-module">'+Object.values(S.items).filter(x=>x.status==='member').map(p=>opt(p.id,p.name)).join('')+'</select></label>',
     '登记待审核');
   f.onsubmit=safe(async()=>{
@@ -97,7 +116,8 @@ function decide(ticket){
   const f=form('审核 '+esc(ticket.username),hint(esc(ticket.ref)+' · '+esc(moduleName(ticket.module)))+
     '<label>处理方式<select id="decision">'+opt('more','需补充')+opt('approved','核准所选权限')+opt('rejected','拒绝')+'</select></label>'+
     '<fieldset id="approve" hidden disabled>'+verified+
-    (match?'<label class="check-line"><input id="match" type="checkbox" required> 明确关联已有账号 '+esc(match.username)+'，不重置密码</label>':initial)+
+    (match?'<label class="check-line"><input id="match" type="checkbox" required> 明确关联已有账号 '+esc(match.username)+'，不重置密码</label>':
+      ticket.username.includes('@')?hint('通过后将生成一次性设置链接。成员通过账号邮箱自行设置密码。'):initial)+
     '<label class="check-line"><input type="checkbox" required id="permission"> '+esc(permissions[scope])+'</label>'+
     hint('审核意见与独立工作站分开授权。安装包分发和业务站单点登录待接入。')+'</fieldset>','保存审核结果');
   $('#decision').onchange=e=>{$('#approve').hidden=$('#approve').disabled=e.target.value!=='approved'};
@@ -105,7 +125,7 @@ function decide(ticket){
     const state=$('#decision').value;
     const body={id:ticket.id,state,revision:ticket.revision};
     if(state==='approved')Object.assign(body,{verified:$('#verified').checked,scopes:$('#permission').checked?[scope]:[],
-      ...(match?{match:match.id}:{initial:$('#initial').value})});
+      ...(match?{match:match.id}:$('#initial')?{initial:$('#initial').value}:{})});
     const result=await api('decision',body);
     f.reset();deliver(result,ticket.username);await load();
   });
@@ -115,27 +135,28 @@ function showPeople(){
   if(!user)return;
   adminBox().innerHTML='<div class="staff-grid"><aside><h2>账户</h2>'+
     people.map((p,i)=>'<button class="member-option" data-person="'+i+'" aria-pressed="'+(p.id===user.id)+'"><b>'+esc(p.username)+'</b><small>'+
-    (p.owner?'唯一站长':p.status==='pending'?'待激活':words[p.status])+'　'+p.sessions+' 个有效会话</small></button>').join('')+
+    (p.owner?'唯一站长':p.status==='pending'?'待激活':words[p.status])+'　'+(p.resetRequested?'申请重置密码':p.sessions+' 个有效会话')+'</small></button>').join('')+
     '</aside><section><h2>'+esc(user.username)+'</h2>'+
+    (user.resetRequested?row('请求重置密码',time(user.resetRequested)):'')+
     row('有效会话',user.sessions+' 个')+row('最近登录',time(user.lastLogin))+row('最近活动',time(user.lastActive))+
     row('设备概况',esc(user.devices||'—'))+row('已用 / 配额',amount(user.used)+' / '+(user.quota?amount(user.quota):'未配置'))+row('同步预留',amount(user.reserved))+
     hint('有效会话不代表正在操作。此处只提供必要摘要，无法浏览成员的私人文件。')+
     (user.owner?hint('已保护唯一站长身份。'):btns(
       user.status==='active'?action('grant','调整授权',true):'',
       action('quota','设置配额'),
-      user.status!=='disabled'?action('recover','凭证找回'):'',
+      user.status!=='disabled'?action('recover',user.username.includes('@')?(user.status==='pending'?'重发设置链接':'重置密码'):'凭证找回'):'',
       action('status',user.status==='disabled'?'恢复账号':'停用账号')))+'</section></div>';
   $$('[data-person]').forEach(b=>b.onclick=()=>{focusUser=people[Number(b.dataset.person)].id;showPeople()});
   for(const k of ['grant','quota','status','recover'])bind(k,()=>editUser(user,k));
 }
 function editUser(u,k){
   const state=u.status==='disabled';
-  const labels={status:state?'恢复账号':'停用账号',grant:'调整授权',quota:'设置配额',recover:'重置激活凭证'};
+  const labels={status:state?'恢复账号':'停用账号',grant:'调整授权',quota:'设置配额',recover:u.username.includes('@')?'生成设置链接':'重置激活凭证'};
   const fields={
     quota:'<label>个人配额（MiB）<input type="number" id="quota" min="0" max="1048576" step="1" required value="'+Math.ceil(u.quota/1048576)+'"></label>'+hint('含历史版本。零表示暂停新增，保留原数据。请先核实存储与费用。'),
     status:hint(state?'恢复后需重新授予模块权限。':'所有有效会话和模块授权将失效，保留已有文件。'),
     grant:'<label>模块权限<select id="scope">'+allScopes.map(s=>opt(s,(u.scopes.includes(s)?'撤销　':'授予　')+permissions[s])).join('')+'</select></label>'+hint('只改变所选权限，撤销后下一次受限请求会被拒绝。'),
-    recover:verified+initial+hint('现有会话和旧密码将立即失效。新凭证需单独、私下交付。')
+    recover:verified+(u.username.includes('@')?hint('之前的设置链接将失效。本人完成重置后，旧密码和已登录的会话才失效。'):initial+hint('现有会话和旧密码将立即失效。新凭证需单独、私下交付。'))
   };
   const f=form(labels[k]+' · '+esc(u.username),fields[k],'确认'+labels[k]);
   f.onsubmit=safe(async()=>{
@@ -143,11 +164,12 @@ function editUser(u,k){
     if(k==='quota')body.bytes=$('#quota').valueAsNumber*1048576;
     if(k==='grant'){body.scope=$('#scope').value;body.enabled=!u.scopes.includes(body.scope)}
     if(k==='status')body.enabled=state;
-    if(k==='recover'){body.verified=$('#verified').checked;body.initial=$('#initial').value}
+    if(k==='recover'){body.verified=$('#verified').checked;if($('#initial'))body.initial=$('#initial').value}
     const result=await api(k,body);f.reset();deliver(result,u.username);await load();
   });
 }
 const verbs={
+  'password-request':'申请重置密码','password-reset':'已重置密码','mail-link-issued':'生成设置链接',
   'film-import':'站长授权导入影片',
   login:'登录',logout:'退出',activation:'首次核验',activated:'完成激活','owner-enrollment':'站长登记','owner-recovery':'站长找回',
   'password-change':'修改密码','view-info':'阅读产品介绍',receive:'登记邮件',more:'需补充',approved:'核准',rejected:'拒绝',
