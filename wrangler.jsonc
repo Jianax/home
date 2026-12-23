@@ -45,7 +45,7 @@
       "vars": {
         "PORTAL_EVENT_DAYS": "30",
         "PORTAL_MEDIA_LIMIT": "94371840",
-        "PORTAL_READY": "0"
+        "PORTAL_READY": "1"
       }
     }
   }
