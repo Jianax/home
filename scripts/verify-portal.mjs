@@ -22,7 +22,7 @@ for(const name of extras)validFiles.add(name);
 validFiles.add('private/panel.js');
 assert.equal((await get('/private/panel.js')).status,404);
 assert.equal((await get('/api/portal/admin/panel.js')).status,404);
-for(const part of ['api','base','credentials','identity','administration'])validFiles.add('server/cloud/'+part+'.mjs');
+for(const part of ['api','base','credentials','identity','administration','space'])validFiles.add('server/cloud/'+part+'.mjs');
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){

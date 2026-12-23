@@ -1,6 +1,7 @@
 import {context,publicUser,login,password,logout} from './identity.mjs';
 import {check,content,json,need,Problem,event,sql} from './base.mjs';
 import {admin} from './administration.mjs';
+import {space} from './space.mjs';
 
 const safeOrigin=url=>url.origin==='https://www.jclaw.top'||url.protocol==='http:'&&url.hostname==='127.0.0.1';
 const catalogPath=path=>['home','catalog'].includes(path)||/^modules\/[a-z0-9-]+$/.test(path);
@@ -33,7 +34,7 @@ export async function portalApi(request,env,project){
     if(catalogPath(path))return await catalog(ctx,request,project);
     if(method==='GET'&&path==='session')return json({viewer:publicUser(ctx),retention:ctx.retention});
     if(path.startsWith('space/')){
-      check(ctx,'review:workspace');throw new Problem(503,'个人空间暂未接通');
+      return await space(ctx,path.slice(6).split('/'));
     }
     if(path.startsWith('admin/')){
       if(path==='admin/panel.js'&&method==='GET'){
