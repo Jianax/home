@@ -24,6 +24,11 @@ export function project(product,copy={},capability={}){
     else if(key==='alt'&&typeof v==='string') result.media.alt=v;
     else if(typeof v==='string'&&/^\/(?:api\/portal\/)?media\/[\w./-]+$/.test(v)&&!v.includes('..')) result.media[key]=v;
   }
+  if(result.media.video){
+    const source=capability.media.sourceEdition;
+    if(typeof source==='string'&&/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(source))result.media.sourceEdition=source;
+    if(result.media.captions)result.media.captionsDefault=capability.media.captionsDefault!==false;
+  }
   return result;
 }
 const headers={'content-type':'application/json;charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};

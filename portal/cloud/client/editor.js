@@ -1,4 +1,5 @@
 import {$,$$,S,esc,dialog,closeSheet,icon,tip,loadCatalog,sheet} from '/v2/ui.js';
+import {captionButton,connectCaptions,trackMarkup} from '/v2/media.js';
 import {action,bind,form,safe,request,alertBox,opt,amount,time} from '/v2/client.js';
 
 const parts={copy:'编辑页面',picture:'介绍图',film:'视频',order:'首页编排',style:'首页外观',listing:'展示状态'};
@@ -95,6 +96,9 @@ function paint(){
       txt((v?'已选用 · ':'未选用 · ')+info.name+' · '+(film?'适用版本 '+info.edition+' · ':'')+'单个文件不超过 '+amount(info.mediaLimit))+
       (film?pick('video','介绍片','video/mp4,video/webm')+pick('poster','视频封面',imageTypes)+pick('captions','中文字幕（WebVTT）','.vtt,text/vtt'):
         pick('image','介绍图',imageTypes)+input('alt','替代说明',v?.alt||'',120))+
+      (film?'<label>片中版本号（如有）<input id="source-edition" inputmode="decimal" maxlength="14" placeholder="仅填写片中确实显示的版本号"></label>'+
+        '<label class="check-line"><input type="checkbox" id="captions-default" '+(v?.captionsDefault===false?'':'checked')+'> 默认显示外挂中文字幕</label>'+
+        txt('原片已有字幕时建议关闭。仍会加载中文字幕供核对，可在播放时手动开启。'):'')+
       '<label>可见范围<select id="visibility">'+opt('public','公开')+(info.restricted?opt('members','仅该模块授权成员',v?.scope==='members'):'')+'</select></label>'+
       '<label class="check-line"><input required id="licensed" type="checkbox"> 已核对展示许可、适用范围及隐私信息</label>'+
       '<progress id="upload-progress" hidden max="1"></progress><span id="upload-notice" role="status"></span>'+
@@ -132,7 +136,8 @@ async function collect(film){
   const scope=$('#visibility').value,p=$('#upload-progress'),message=$('#upload-notice');
   const names=film?['video','poster','captions']:['image'];
   const files=names.map(id=>$('#'+id).files[0]);
-  const result=film?{scope,appliesTo:info.edition,duration:await duration(files[0])}:{scope,alt:$('#alt').value};
+  const result=film?{scope,appliesTo:info.edition,captionsDefault:$('#captions-default').checked,
+    sourceEdition:$('#source-edition').value.trim().replace(/^v/i,''),duration:await duration(files[0])}:{scope,alt:$('#alt').value};
   p.hidden=false;p.value=0;
   for(const [i,file] of files.entries()){
     const part=names[i],match=completed.get(file);
@@ -148,7 +153,7 @@ function snapshot(key,v){
   if(key==='copy')return '<dl>'+[['摘要',v.summary],['准备',v.input],['获得',v.output],['边界',v.limit],['补充',v.title+' '+v.body],
     ['业务入口',v.action?(v.enableLink?v.action:'隐藏'):''],['顺序',v.blocks.map(k=>blockName[k]).join(' → ')]].filter(([,text])=>text.trim()).map(([k,text])=>'<dt>'+k+'</dt><dd>'+esc(text)+'</dd>').join('')+'</dl>';
   if(key==='picture')return txt(v.alt+' · '+(v.scope==='members'?'授权成员':'公开'));
-  if(key==='film')return txt('适用 '+v.appliesTo+' · '+Math.round(v.duration)+' 秒 · '+(v.scope==='members'?'授权成员':'公开'));
+  if(key==='film')return txt((v.sourceEdition?'片中 v'+v.sourceEdition+' · ':'')+'适用 '+v.appliesTo+' · '+Math.round(v.duration)+' 秒 · '+(v.scope==='members'?'授权成员':'公开')+' · 外挂字幕默认'+(v.captionsDefault===false?'关':'开'));
   if(key==='order')return txt(v.map(name).join(' → ')||'未选择项目');
   if(key==='listing')return txt(v?'展示':'撤下');
   return txt(styles[v]);
@@ -171,7 +176,8 @@ async function prepare(value,restore){
   const media=job.value&&['picture','film'].includes(kind);
   const path='/api/portal/admin/preview/'+job.id+'/';
   const visual=!media?'':section==='picture'?'<img id="inspect-image" class="inspect-media" src="'+path+'image" alt="'+esc(job.value.alt)+'">':
-    '<video id="inspect-film" class="inspect-media" controls playsinline preload="metadata" poster="'+path+'poster" src="'+path+'video"><track default kind="captions" srclang="zh" label="中文" src="'+path+'captions"></video>';
+    '<video id="inspect-film" class="inspect-media" controls playsinline preload="metadata" poster="'+path+'poster" src="'+path+'video">'+
+      trackMarkup(path+'captions',job.value.captionsDefault!==false)+'</video>'+captionButton();
   dialog(restore!=null?'预览回退':'预览变更','<div class="editor-preview">'+txt((section==='order'||section==='style'?'首页':info.name)+' · '+label(job.key)+'。仅修改这一项。')+
     '<div class="preview-pair"><section><h3>当前 · 第 '+job.base+' 版</h3>'+snapshot(section,entry.value)+'</section>'+
     '<section><h3>'+(restore==null?'拟发布':'恢复第 '+restore+' 版')+'</h3>'+snapshot(section,job.value)+'</section></div>'+
@@ -188,6 +194,7 @@ async function prepare(value,restore){
       img.decode().then(()=>{go.disabled=false;message.textContent='图片已就绪，请核对替代说明。'},fail);
     }else{
       const v=$('#inspect-film'),track=v.querySelector('track'),poster=new Image();
+      connectCaptions(v,sheet.querySelector('.clip-cc'));
       let tried=false,busy=false;
       const mark=async()=>{
         if(!v.isConnected||busy||!tried||!poster.naturalWidth||track.readyState!==2||!track.track.cues?.length)return;

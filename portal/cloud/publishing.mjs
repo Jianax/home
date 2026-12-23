@@ -62,7 +62,8 @@ export async function liveOptions(ctx,capabilities){
       const ref=latest.get(family+':'+id),slot=ref?.value;
       if(!canView(ctx,id,slot)||family==='film'&&slot.appliesTo!==currentEdition(ctx,id))continue;
       const base='/api/portal/media/'+id+'/'+family+'/'+ref.revision+'/';
-      if(family==='film')Object.assign(media,{video:base+'video',poster:base+'poster',captions:base+'captions',duration:slot.duration});
+      if(family==='film')Object.assign(media,{video:base+'video',poster:base+'poster',captions:base+'captions',duration:slot.duration,
+        captionsDefault:slot.captionsDefault!==false,sourceEdition:slot.sourceEdition});
       else Object.assign(media,{image:base+'image',alt:slot.alt});
     }
     capabilities[id]={...capabilities[id],media};
@@ -162,7 +163,11 @@ async function validate(ctx,key,value){
   };
   if(kind==='picture')return {scope:value.scope,image:await make('image'),alt:clean(value.alt,120)};
   need(value.appliesTo===currentEdition(ctx,id)&&Number.isFinite(value.duration)&&value.duration>0&&value.duration<86400,422,'请核对片源时长和适用版本');
-  return {scope:value.scope,appliesTo:value.appliesTo,duration:value.duration,
+  need(value.captionsDefault===undefined||typeof value.captionsDefault==='boolean',422,'请核对字幕默认状态');
+  const sourceEdition=value.sourceEdition??'';
+  need(typeof sourceEdition==='string'&&(!sourceEdition||/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(sourceEdition)),422,'请填写片中显示的数字版本号');
+  need(!sourceEdition||value.appliesTo.startsWith('page-')||sourceEdition===value.appliesTo,422,'片中版本与当前版本不同，请保留为历史演示');
+  return {scope:value.scope,appliesTo:value.appliesTo,duration:value.duration,captionsDefault:value.captionsDefault!==false,sourceEdition,
     video:await make('video'),poster:await make('poster'),captions:await make('captions')};
 }
 async function draft(ctx,id){
