@@ -86,6 +86,6 @@ export function renderAction(id){
   if(!p||p.status==='planned')return '';
   if(p.url)return ext(p.url,p.action,'primary');
   if(p.authorized&&p.capability)return button('work:'+id,p.capability+icon('right'),'primary');
-  if(p.requestable)return button('apply:'+id,'申请使用'+icon('arrow'),'primary');
+  if(p.requestable)return button('apply:'+id,(S.user?.owner?'预览申请':'申请使用')+icon('arrow'),'primary');
   return '';
 }

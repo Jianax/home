@@ -1,4 +1,4 @@
-import {$,$$,S,sheet,root,exists,ids,loadCatalog,mast,theme,writeValue,pauseFilm,closeSheet,reduce} from './ui.js';
+import {$,$$,S,sheet,root,exists,ids,loadCatalog,mast,theme,writeValue,pauseFilm,closeSheet,reduce,tip} from './ui.js';
 import {overview,step,selectItem} from './catalog.js';
 import {showProduct,clearProduct} from './story.js';
 import {search,directory} from './directory.js';
@@ -82,6 +82,10 @@ async function route(){
   if(S.connected&&link){
     const access=await import('./access.js');
     if(scene===generation)access.setPassword(link.purpose,link.proof);
+  }else if(page==='apply'){
+    history.replaceState(null,'','/#home/'+S.current);
+    if(!id||S.items[id]?.requestable)requestAccount(id);
+    else tip('当前产品无需申请或尚未开放。');
   }else if(S.connected&&page==='login'){
     history.replaceState(null,'','/');
     if(S.user)showAccount();else login();

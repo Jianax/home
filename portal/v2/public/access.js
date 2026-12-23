@@ -138,7 +138,7 @@ export function menu(){
   dialog(esc(S.user.name),'<div class="portal-form">'+
     '<div class="user-actions">'+
     spaces.map(p=>action('space-'+p.id,icon('box')+' 个人空间'+(spaces.length>1?' · '+esc(p.name):''))).join('')+action('profile',icon('user')+' 账户与权限')+
-    (canApply?action('apply',icon('mail')+' 增加权限'):'')+(S.user.owner?action('admin',icon('adjust')+' 站长后台'):'')+'</div>'+
+    (canApply?action('apply',icon('mail')+(S.user.owner?' 预览申请表':' 增加权限')):'')+(S.user.owner?action('admin',icon('adjust')+' 站长后台'):'')+'</div>'+
     privacy()+'<div class="form-actions">'+action('password','修改密码')+action('logout','退出登录')+'</div></div>');
   for(const key of ['profile','admin'])bind(key,()=>go(key));
   for(const p of spaces)bind('space-'+p.id,()=>go('space/'+p.id));

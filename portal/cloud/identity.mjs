@@ -29,7 +29,7 @@ export const publicUser=ctx=>ctx.auth?{id:ctx.auth.id,name:ctx.auth.username,
   owner:ctx.auth.mode==='full'&&!!ctx.auth.owner,changeRequired:ctx.auth.mode==='change',
   revision:ctx.auth.revision,expires:ctx.auth.expires,scopes:[...ctx.scopes]}:null;
 
-async function throttle(ctx,key,limit){
+export async function throttle(ctx,key,limit){
   const now=Date.now(),bucket=await digest('portal-signin:'+key);
   const count=await one(ctx.db,`INSERT INTO throttles VALUES (?,?,1)
    ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN until_ms<? THEN 1 ELSE attempts+1 END,

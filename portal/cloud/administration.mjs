@@ -1,14 +1,80 @@
 import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,Problem} from './base.mjs';
-import {credentials,invitation,username,emailAddress,emailInvitation,lockedAccount} from './credentials.mjs';
+import {credentials,invitation,username,emailAddress,emailInvitation,lockedAccount,digest} from './credentials.mjs';
+import {throttle} from './identity.mjs';
 const capability=(ctx,id)=>typeof id==='string'?ctx.registry.policies[id]?.scope:null;
 const version=v=>need(Number.isSafeInteger(v)&&v>0);
 const timeNow=()=>Date.now();
 const userGate=(db,id,revision)=>gate(db,"EXISTS(SELECT 1 FROM accounts WHERE id=? AND revision=? AND owner=0)",id,revision);
 
+const isRef=ref=>typeof ref==='string'&&/^JC-[A-Z0-9]{16}$/.test(ref);
+const listed="COALESCE((SELECT value FROM content_versions WHERE key=? ORDER BY revision DESC LIMIT 1),'true')='true'";
+function field(value,max){
+  need(typeof value==='string'&&value.trim().length<=max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(value),400,'请检查申请内容与长度');
+  return value.trim();
+}
+
+export async function submitApplication(ctx,b){
+  const {db,registry,auth,request}=ctx;
+  need(b&&typeof b==='object'&&!Array.isArray(b));
+  const {ref,module}=b;
+  need(isRef(ref)&&typeof module==='string'&&Object.hasOwn(registry.products,module)&&
+    registry.products[module].status==='member'&&capability(ctx,module),400,'只可申请已开放的授权产品');
+  const actor=auth?check(ctx):null;
+  if(actor){
+    need(!actor.owner,403,'站长可在后台管理申请，无需提交本人申请。');
+    need(!ctx.scopes.has(capability(ctx,module)),409,'你已获得该产品的权限。');
+    need(!b.email||emailAddress(b.email)===actor.username,403,'请使用当前登录邮箱');
+  }
+  const name=emailAddress(actor?.username||b.email);
+  const purpose=field(b.purpose,480),team=field(b.team??'',60);
+  need(purpose,400,'请简要说明用途');
+  const fingerprint=await digest(JSON.stringify([name,module,purpose,team,actor?.id??null]));
+  const prior=await one(db,'SELECT fingerprint FROM application_notes WHERE ref=?',ref);
+  if(prior){
+    need(prior.fingerprint===fingerprint,409,'该编号已提交。修改内容后请重新提交。');
+    return json({received:true,ref});
+  }
+  const key='listing:'+module;
+  need(await one(db,'SELECT 1 ok WHERE '+listed,key),400,'此产品暂不接受申请');
+  await throttle(ctx,'application-client:'+(request.headers.get('CF-Connecting-IP')||'local'),24);
+  await throttle(ctx,'application:'+module+':'+name,5);
+  const now=timeNow(),id=uuid();
+  const jobs=actor?[guard(ctx)]:[];
+  if(actor)jobs.push(gate(db,'NOT EXISTS(SELECT 1 FROM grants WHERE user_id=? AND scope=?)',actor.id,capability(ctx,module)));
+  jobs.push(
+    gate(db,listed,key),
+    // The reviewer is the assigned queue owner, never an approval. Public input cannot set an actor or scope.
+    sql(db,`INSERT OR IGNORE INTO receipts(id,ref,username,module,status,received,changed,reviewer)
+      SELECT ?,?,?,?,'pending',?,?,u.id FROM accounts u
+      WHERE u.owner=1 AND u.status='active'
+        AND NOT EXISTS(SELECT 1 FROM receipts WHERE username=? AND module=? AND status IN ('pending','more'))
+        AND NOT EXISTS(SELECT 1 FROM application_notes WHERE ref=?)`,id,ref,name,module,now,now,name,module,ref),
+    // Resubmissions can add a note to the open request without exposing another person's reference or replacing their text.
+    sql(db,`INSERT OR IGNORE INTO application_notes(ref,receipt_id,submitter,purpose,team,fingerprint,submitted)
+      SELECT ?,r.id,?,?,?,?,? FROM receipts r
+      WHERE r.username=? AND r.module=? AND r.status IN ('pending','more')
+        AND NOT EXISTS(SELECT 1 FROM receipts x WHERE x.ref=? AND x.id<>r.id)
+      ORDER BY r.received DESC LIMIT 1`,ref,actor?.id??null,purpose,team,fingerprint,now,name,module,ref),
+    sql(db,`INSERT INTO activity(at,actor,subject,module,action,result,ref)
+      SELECT ?,?,?,?,'apply','ok',receipt_id FROM application_notes WHERE ref=? AND changes()>0`,
+      now,actor?.id??null,actor?.id??null,module,ref),
+    sql(db,`UPDATE receipts SET changed=?,revision=revision+1
+      WHERE id=(SELECT receipt_id FROM application_notes WHERE ref=?) AND ref<>? AND changes()>0`,now,ref,ref),
+    gate(db,'EXISTS(SELECT 1 FROM application_notes WHERE ref=? AND fingerprint=?)',ref,fingerprint)
+  );
+  await batch(db,jobs);
+  return json({received:true,ref});
+}
+
 async function receive(ctx,b){
   const {db,auth:a}=ctx;
   const name=a.username.includes('@')?emailAddress(b.username):username(b.username);
-  need(/^JC-[A-Z0-9]{16}$/.test(b.ref)&&capability(ctx,b.module),400,'请使用邮件中的申请编号和已开放的模块');
+  need(isRef(b.ref)&&capability(ctx,b.module),400,'请使用邮件中的申请编号和已开放的模块');
+  const online=await one(db,'SELECT r.* FROM application_notes n JOIN receipts r ON r.id=n.receipt_id WHERE n.ref=?',b.ref);
+  if(online){
+    need(online.username===name&&online.module===b.module,409,'编号与已收到的申请不符');
+    return json(online);
+  }
   const id=uuid(),now=timeNow();
   await batch(db,[guard(ctx,'admin'),
     sql(db,`INSERT OR IGNORE INTO receipts(id,ref,username,module,status,received,changed,reviewer)
@@ -33,6 +99,7 @@ async function decide(ctx,b){
   let account=null,invite;
   const now=timeNow();
   if(b.state==='approved'){
+    jobs.push(gate(db,listed,'listing:'+r.module));
     need(b.verified===true,400,'须先在线下核实申请人本人');
     need(Array.isArray(b.scopes)&&b.scopes.length===1&&!!capability(ctx,r.module)&&b.scopes[0]===capability(ctx,r.module),400,'仅可选择本次申请所对应的单项权限');
     const current=await one(db,'SELECT id,owner,status,revision FROM accounts WHERE username=?',r.username);
@@ -116,7 +183,8 @@ async function accounts(ctx){
     (SELECT COALESCE(SUM(bytes),0) FROM reservations WHERE owner_id=u.id AND until_ms>?) AS reserved
     FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now-ctx.retention*86400000,now,now,now);
   await batch(db,[guard(ctx,'admin'),event(db,a.id,'account-query',null)]);
-  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels});
+  const from=await one(db,'SELECT address FROM site_outbox WHERE id=1');
+  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels,sender:from?.address||null});
 }
 async function activity(ctx,query){
   const {db,auth:a}=ctx,conditions=['at>=?'],args=[Date.now()-ctx.retention*86400000];
@@ -175,7 +243,20 @@ export async function admin(ctx,action,body,query){
   if(action==='accounts')return accounts(ctx);
   if(action==='storage')return storage(ctx);
   if(action==='requests'){
-    const list=await rows(db,'SELECT * FROM receipts ORDER BY changed DESC LIMIT 200');
+    const pending="CASE status WHEN 'pending' THEN 0 WHEN 'more' THEN 1 ELSE 2 END,changed DESC,id";
+    const list=await rows(db,'SELECT * FROM receipts ORDER BY '+pending+' LIMIT 200');
+    const notes=await rows(db,`SELECT ref,receipt_id,purpose,team,submitted,submitter IS NOT NULL AS member
+      FROM application_notes WHERE receipt_id IN (SELECT id FROM receipts ORDER BY ${pending} LIMIT 200)
+      ORDER BY submitted DESC,rowid DESC LIMIT 1000`);
+    const byId=new Map();
+    for(const n of notes){
+      if(!byId.has(n.receipt_id))byId.set(n.receipt_id,[]);
+      byId.get(n.receipt_id).push({...n,member:!!n.member});
+    }
+    for(const r of list){
+      r.notes=byId.get(r.id)||[];
+      r.source=r.notes.length?'site':'mail';
+    }
     await batch(db,[guard(ctx,'admin'),event(db,a.id,'receipt-query',null)]);
     return json({requests:list});
   }

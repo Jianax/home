@@ -1,7 +1,7 @@
 import {context,publicUser,login,password,logout,requestReset,setEmailPassword} from './identity.mjs';
 import {minimumPasswordLength} from './credentials.mjs';
 import {check,content,json,need,Problem,event,sql} from './base.mjs';
-import {admin} from './administration.mjs';
+import {admin,submitApplication} from './administration.mjs';
 import {space} from './space.mjs';
 import {liveOptions,manageContent,media,state,upload} from './publishing.mjs';
 
@@ -50,6 +50,7 @@ export async function portalApi(request,env,project,registry){
     if(catalogPath(path))return await catalog(ctx,request,project);
     if(method==='GET'&&path.startsWith('media/'))return await media(ctx,path.split('/').slice(1));
     if(method==='GET'&&path==='session')return json({viewer:publicUser(ctx),retention:ctx.retention});
+    if(method==='POST'&&path==='apply')return await submitApplication(ctx,await content(request,4500));
     const match=/^modules\/([a-z][a-z0-9-]*)\/space\/(.+)$/.exec(path);
     if(match)return await space(ctx,match[1],match[2].split('/'));
     // Keep the original path pointed at its original module, regardless of submitted fields.

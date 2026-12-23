@@ -17,6 +17,7 @@ export function project(product,copy={},capability={}){
   const trailer=locked&&registry.filmExceptions[id]?.mode==='preview'&&capability.approvedPreview===true&&capability.media?.mode==='preview';
   if(locked&&!trailer)return result;
   if(product.application)result.application=product.application;
+  if(result.requestable&&Array.isArray(product.applicationIdeas))result.applicationIdeas=product.applicationIdeas;
   if(product.prompt)result.prompt=product.prompt;
   if(!locked&&sites.has(product.url)){result.url=product.url;result.action=product.action}
   if(capability.media)for(const key of Object.keys(mediaFields)){

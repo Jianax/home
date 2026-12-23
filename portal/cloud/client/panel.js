@@ -1,9 +1,10 @@
-import {$,$$,S,root,esc,icon,dialog,closeSheet,tip,sheet} from '/v2/ui.js';
+import {$,$$,S,root,esc,icon,art,dialog,closeSheet,tip,sheet} from '/v2/ui.js';
 import {request,form,bind,opt,action,safe,time,amount,alertBox} from '/v2/client.js';
 
 const titles={requests:'申请审核',accounts:'成员与会话',activity:'活动记录',publish:'页面与媒体',storage:'存储核对'};
 const words={pending:'待审核',more:'需补充',approved:'已核准',rejected:'已拒绝',active:'已激活',disabled:'已停用'};
 let permissions=Object.create(null);
+let sender=null;
 const moduleName=k=>S.items[k]?.name||k;
 const api=(task,value)=>request('admin/'+task,value);
 const hint=msg=>'<p class="form-help">'+msg+'</p>';
@@ -11,19 +12,20 @@ const row=(key,item)=>'<div class="staff-row"><span>'+key+'</span><b>'+item+'</b
 const btns=(...actions)=>'<div class="form-actions">'+actions.join('')+'</div>';
 const adminBox=()=>$('#desk');
 const proofWarning='仅显示一次，请私下交付给已核实的本人。请勿截图、转发或写入工作记录。';
-const verified='<label class="check-line"><input type="checkbox" id="verified" required> 已在线下独立核实本人身份及账户归属</label>';
+const verified='<label class="check-line"><input type="checkbox" id="verified" required> 已核实申请人和账号归属</label>';
 const initial='<label>初始密码<input id="initial" type="password" autocomplete="new-password" required maxlength="256"></label>';
 let tab='requests',focusUser,people=[],allScopes=[],generation=0,productId;
 export async function mount(id){
   if(!S.user?.owner)return;
-  if(id){tab='publish';productId=id}
+  if(id==='requests'){tab='requests';productId=null}
+  else if(id){tab='publish';productId=id}
   document.title='站长后台 · jclaw';
   root.innerHTML='<section class="shell account-page"><div class="staff-split"><h1>站长后台</h1>'+action('refresh',icon('log')+' 刷新')+'</div>'+
     '<nav aria-label="管理栏目" class="staff-tabs">'+Object.entries(titles).map(([k,v])=>'<button data-panel="'+k+'">'+v+'</button>').join('')+'</nav>'+
     alertBox+'<section id="desk" aria-live="polite"></section></section>';
   bind('refresh',()=>load());
   $$('.staff-tabs button').forEach(b=>b.onclick=safe(()=>load(b.dataset.panel)));
-  S.leave=()=>{generation++;people=[];clearProof()};
+  S.leave=()=>{generation++;people=[];sender=null;clearProof()};
   await load();
 }
 async function load(next=tab){
@@ -51,6 +53,7 @@ async function load(next=tab){
   const accounts=await api('accounts');
   if(seq!==generation||!adminBox())return;
   people=accounts.accounts;allScopes=accounts.scopes;permissions=accounts.scopeLabels;
+  sender=/^[a-zA-Z0-9._+-]+@gmail\.com$/i.test(accounts.sender||'')?accounts.sender:null;
   if(next==='accounts')showPeople();
   if(next==='requests'){
     const data=await api('requests');
@@ -61,26 +64,65 @@ async function load(next=tab){
 function clearProof(){
  const el=$('#one-use');if(el){el.value='';el.remove()}
 }
-function deliver(reply,name){
-  if(!reply.proof){closeSheet();tip('已处理');return}
-  if(reply.purpose){
+function gmailCompose(name='',subject=''){
+  const route=sender?new URL('https://mail.google.com/mail/u/'):null;
+  if(route)route.search=new URLSearchParams({authuser:sender,view:'cm',fs:'1',tf:'1',...(name?{to:name,su:'JCLAW｜'+subject}:{})});
+  return route;
+}
+function composeNotice(name,subject,text,proof=null,expires=0){
+  const route=gmailCompose(name,subject);
+  const message=proof?text+'\n\n'+proof+'\n\n链接仅可使用一次，有效至 '+time(expires)+'（北京时间）。若非本人申请，请忽略。':text;
+  dialog('发送'+subject,'<div class="portal-form">'+
+    '<div class="notice-address">'+row('发件人',esc(sender||'暂未配置'))+row('收件人',esc(name))+'</div>'+
+    (proof?hint('一次性链接有效至 '+time(expires)+'。请只交付给上方邮箱。')+
+      '<label>设置链接<input readonly id="one-use" autocomplete="off" type="password"></label>':'')+
+    (route?hint('系统会复制正文并打开指定 Gmail。请核对发件人，粘贴正文后确认发送。'):'')+
+    '<p id="delivery-status" class="form-help" role="status"></p>'+
+    btns(route?action('mail','复制正文并打开 Gmail',true):'',action('select','复制正文'),action('done','关闭'))+
+    '<textarea hidden id="manual-notice" rows="5" readonly aria-label="手动复制邮件正文"></textarea></div>');
+  const out=$('#one-use'),manual=$('#manual-notice'),status=$('#delivery-status');
+  if(out)out.value=proof;
+  // Never send a settings URL or a requester's free text as part of Gmail navigation.
+  const copy=async()=>{
+    try{
+      await navigator.clipboard.writeText(message);
+      status.textContent='正文已复制。请粘贴至邮件，发送后替换剪贴板内容。';
+      return true;
+    }catch{
+      manual.value=message;manual.hidden=false;manual.select();
+      status.textContent='浏览器限制了自动复制，请手动复制正文后再打开 Gmail。';
+      return false;
+    }
+  };
+  const clean=()=>{manual.value='';manual.hidden=true;clearProof()};
+  bind('select',copy,sheet);
+  bind('mail',async()=>{
+    if(!route)return;
+    if(manual.hidden&&!await copy()){
+      sheet.querySelector('[data-task="mail"]').textContent='已复制，打开 Gmail';return;
+    }
+    if(!sheet.open||!manual.isConnected)return;
+    manual.hidden=true;
+    const a=document.createElement('a');
+    a.href=route.href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.click();
+    status.textContent='请在 Gmail 中核对发件邮箱、粘贴正文并确认发送。若浏览器阻止弹窗，请允许本次打开。';
+  },sheet);
+  bind('done',closeSheet,sheet);
+  sheet.addEventListener('close',clean,{once:true});
+}
+function deliver(reply,name,ticket=null){
+  if(reply.purpose&&reply.proof){
     const link='https://www.jclaw.top/#'+reply.purpose+'/'+reply.proof;
-    const title=reply.purpose==='setup'?'首次设置密码':'重置密码';
-    dialog('发送'+title+'链接','<div class="portal-form">'+hint('请只发到已核实的账号邮箱 '+esc(name)+'。链接仅可使用一次，有效至 '+time(reply.expires)+'（北京时间）。')+
-      hint('选择「打开邮件」会生成草稿。请在邮件应用中核对地址并发送。')+
-      '<label>一次性链接<input readonly type="password" id="one-use" autocomplete="off"></label>'+
-      btns(action('mail','打开邮件',true),action('select','复制链接'),action('done','关闭'))+'</div>');
-    const out=$('#one-use');out.value=link;
-    bind('mail',()=>{location.href='mailto:'+encodeURIComponent(name).replace('%40','@')+'?subject='+encodeURIComponent('jclaw · '+title)+'&body='+
-      encodeURIComponent('请打开以下链接'+title+'。\n\n'+link+'\n\n链接仅可使用一次，有效至 '+time(reply.expires)+'（北京时间）。如果不是你本人申请，请忽略这封邮件。')});
-    bind('select',async()=>{
-      try{await navigator.clipboard.writeText(link);tip('链接已复制，请仅发送至账号邮箱。')}
-      catch{out.type='text';out.select()}
-    });
-    bind('done',closeSheet);
-    sheet.addEventListener('close',clearProof,{once:true});
-    document.addEventListener('visibilitychange',()=>{out.type='password'},{once:true});
-    return;
+    const setup=reply.purpose==='setup';
+    const intro=setup?(ticket?'你申请的「'+moduleName(ticket.module)+'」已通过审核。':'')+'请打开以下链接设置首次登录密码。':'请打开以下链接重置登录密码。';
+    return composeNotice(name,setup?'首次设置密码':'重置密码',intro,link,reply.expires);
+  }
+  if(!reply.proof){
+    if(ticket&&name.includes('@')&&!reply.repeated){
+      const words={more:'请回复邮件补充申请用途，方便站长继续审核。',approved:'申请已通过，请用现有邮箱和密码登录 https://www.jclaw.top/ 。',rejected:'本次申请暂未通过。如有需要，请联系站长。'};
+      return composeNotice(name,'审核结果','「'+moduleName(ticket.module)+'」 · '+ticket.ref+'\n\n'+words[reply.status]);
+    }
+    closeSheet();tip('已处理');return;
   }
   dialog('请私下交付独立凭证','<div class="portal-form">'+hint(esc(name)+'　·　有效至 '+time(reply.expires)+'（北京时间）')+
     hint(proofWarning)+'<label>一次性激活凭证<input readonly id="one-use" autocomplete="off" type="password"></label>'+
@@ -92,12 +134,48 @@ function deliver(reply,name){
   document.addEventListener('visibilitychange',()=>{out.type='password'},{once:true});
 }
 function showReceipts(items){
-  adminBox().innerHTML='<div class="staff-split"><h2>已登记的邮件</h2>'+action('new','登记收到的申请',true)+'</div>'+
-   hint('先核实收件，再登记邮件中的编号。打开邮箱或复制草稿不会自动建单。')+
-   (items.length?items.map((t,i)=>'<div class="staff-row"><div><b>'+esc(t.username)+'　·　'+esc(moduleName(t.module))+'</b><small>'+esc(t.ref)+'　'+time(t.received)+'</small></div><span>'+words[t.status]+'</span>'+
-   (['pending','more'].includes(t.status)?action('decide'+i,'查看申请'):'')+'</div>').join(''):hint('暂时没有已登记的申请。'));
+  const open=t=>t.status==='pending'||t.status==='more';
+  let filter=items.some(open)?'open':'all';
+  const size=items.filter(open).length;
+  const source=t=>t.source==='site'?(t.notes?.[0]?.member?'站内 · 已登录':'站内 · 访客'):'邮件登记';
+  adminBox().innerHTML='<div class="staff-split inbox-title"><h2>收到的申请</h2>'+
+    '<button type="button" class="text-link" data-task="new" aria-label="登记收到的申请">'+icon('mail')+'登记邮件申请</button></div>'+
+    (sender?'<a class="sender-note" href="'+esc(gmailCompose().href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">发件账号　'+esc(sender)+icon('exit')+'</a>':'')+
+    '<div class="inbox-tools"><div class="inbox-switch"><button data-bucket="open">待处理 '+size+'</button>'+
+    '<button data-bucket="all">全部 '+items.length+'</button></div>'+
+    '<label class="inbox-search">'+icon('search')+'<input id="find-application" type="search" placeholder="邮箱、产品或编号" aria-label="筛选申请"></label></div>'+
+    '<div id="application-list" aria-live="polite"></div>';
   bind('new',receive);
-  items.forEach((item,i)=>bind('decide'+i,()=>decide(item)));
+  const query=$('#find-application');
+  const paint=()=>{
+    const key=query.value.trim().toLowerCase();
+    $$('[data-bucket]').forEach(el=>el.setAttribute('aria-pressed',String(filter===el.dataset.bucket)));
+    const visible=items.filter(t=>(filter==='all'||open(t))&&
+      (!key||[t.username,moduleName(t.module),t.ref,...(t.notes||[]).map(n=>n.ref)].some(v=>v.toLowerCase().includes(key))));
+    $('#application-list').innerHTML=visible.length?visible.map((t,i)=>{
+      const note=t.notes?.[0],summary=note?.purpose||'请核对收到的申请邮件';
+      return '<div class="staff-row inbox-item">'+art(t.module)+'<div class="inbox-card"><div class="inbox-person">'+
+       '<b>'+esc(t.username)+'</b><span>'+esc(moduleName(t.module))+'</span></div>'+
+       '<p>'+esc(summary)+'</p><small>'+[source(t),note?.team,time(t.changed),t.ref,t.notes?.length>1?t.notes.length+' 条说明':''].filter(Boolean).map(v=>v===t.ref?'<span>'+esc(v)+'</span>':esc(v)).join('　·　')+
+       '</small></div><div class="inbox-action"><span data-state="'+esc(t.status)+'">'+words[t.status]+'</span>'+
+       (open(t)?action('decide'+i,'查看申请'):action('read'+i,'查看详情'))+'</div></div>';
+    }).join(''):'<div class="inbox-empty">'+icon('mail')+'<b>'+(key?'没有匹配的申请':size||items.length?'暂无待处理申请':'暂未收到申请')+'</b>'+
+      hint(key?'换个关键词，或查看全部。':'网站提交的申请会出现在这里。收到备用邮件时，可用右上角的入口登记。')+'</div>';
+    visible.forEach((t,i)=>{
+      bind('decide'+i,()=>decide(t));
+      bind('read'+i,()=>dialog(words[t.status],'<div class="portal-form">'+ticketDetails(t)+'</div>'));
+    });
+  };
+  $$('[data-bucket]').forEach(b=>b.onclick=()=>{filter=b.dataset.bucket;paint()});
+  query.oninput=paint;paint();
+}
+function ticketDetails(ticket){
+  const notes=ticket.notes||[];
+  return '<div class="ticket-meta">'+row('账号邮箱',esc(ticket.username))+row('申请产品',esc(moduleName(ticket.module)))+'</div>'+
+    (notes.length?notes.map((n,i)=>{
+      const data='<small>'+esc([n.member?'已登录':'访客申请',n.team,time(n.submitted)].filter(Boolean).join(' · '))+' · <span>'+esc(n.ref)+'</span></small><p>'+esc(n.purpose)+'</p>';
+      return i?'<details class="ticket-note"><summary>'+esc(n.ref)+' · 较早的说明</summary>'+data+'</details>':'<div class="ticket-note">'+data+'</div>';
+    }).join(''):hint('邮件登记 · '+esc(ticket.ref)+' · '+time(ticket.received)));
 }
 function receive(){
   const f=form('登记收到的申请',hint('只登记必要信息，请勿粘贴邮件正文或项目资料。')+
@@ -113,13 +191,13 @@ function receive(){
 function decide(ticket){
   const match=people.find(p=>p.username===ticket.username);
   const scope=allScopes.find(s=>s.startsWith(ticket.module+':'));
-  const f=form('审核 '+esc(ticket.username),hint(esc(ticket.ref)+' · '+esc(moduleName(ticket.module)))+
-    '<label>处理方式<select id="decision">'+opt('more','需补充')+opt('approved','核准所选权限')+opt('rejected','拒绝')+'</select></label>'+
+  const f=form('审核申请',ticketDetails(ticket)+
+    '<label>处理方式<select id="decision" required><option value="" selected disabled>请选择处理方式</option>'+opt('approved','核准所选权限')+opt('more','需补充')+opt('rejected','拒绝')+'</select></label>'+
     '<fieldset id="approve" hidden disabled>'+verified+
     (match?'<label class="check-line"><input id="match" type="checkbox" required> 明确关联已有账号 '+esc(match.username)+'，不重置密码</label>':
-      ticket.username.includes('@')?hint('通过后将生成一次性设置链接。成员通过账号邮箱自行设置密码。'):initial)+
-    '<label class="check-line"><input type="checkbox" required id="permission"> '+esc(permissions[scope])+'</label>'+
-    hint('审核意见与独立工作站分开授权。安装包分发和业务站单点登录待接入。')+'</fieldset>','保存审核结果');
+      ticket.username.includes('@')?'':initial)+
+    '<label class="check-line"><input type="checkbox" required id="permission"> 授权 '+esc(permissions[scope])+'</label>'+
+    hint(ticket.module==='review'?'仅授权审核意见空间，不含 Skill 下载。':'仅开通当前模块的门户权限。')+'</fieldset>','保存审核结果');
   $('#decision').onchange=e=>{$('#approve').hidden=$('#approve').disabled=e.target.value!=='approved'};
   f.onsubmit=safe(async()=>{
     const state=$('#decision').value;
@@ -127,7 +205,7 @@ function decide(ticket){
     if(state==='approved')Object.assign(body,{verified:$('#verified').checked,scopes:$('#permission').checked?[scope]:[],
       ...(match?{match:match.id}:$('#initial')?{initial:$('#initial').value}:{})});
     const result=await api('decision',body);
-    f.reset();deliver(result,ticket.username);await load();
+    f.reset();deliver(result,ticket.username,ticket);await load();
   });
 }
 function showPeople(){
@@ -169,6 +247,7 @@ function editUser(u,k){
   });
 }
 const verbs={
+  apply:'站内申请',
   'password-request':'申请重置密码','password-reset':'已重置密码','mail-link-issued':'生成设置链接',
   'film-import':'站长授权导入影片',
   login:'登录',logout:'退出',activation:'首次核验',activated:'完成激活','owner-enrollment':'站长登记','owner-recovery':'站长找回',
