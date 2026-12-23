@@ -21,6 +21,7 @@ stage('dist/index.html','tv/index.html',html=>{
 });
 for (const name of paths) stage('portal/v2/public/'+name,'v2/'+name);
 stage('portal/v2/edge.mjs','_worker.js');
+for (const file of ['manifest.mjs','detail.js'])stage('portal/modules/review/'+file,'modules/review/'+file);
 for(const name of ['products.mjs','catalog-api.mjs','static.mjs'])stage('portal/v2/'+name,'server/'+name);
 stage('src/server/config-api.js','server/config-api.js');
 stage('src/settings/link-policy.js','settings/link-policy.js');

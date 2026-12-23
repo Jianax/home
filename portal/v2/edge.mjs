@@ -4,6 +4,7 @@ import {documentPath,paths,security} from './server/static.mjs';
 import {version} from './server/version.mjs';
 
 const publicAssets=new Set(paths.map(name=>'/v2/'+name));
+publicAssets.add('/modules/review/detail.js');
 
 function complete(response,kind='asset'){
   const headers=new Headers(response.headers);
