@@ -76,14 +76,14 @@ function activate(name){
   });
 }
 function recovery(name=''){
-  const f=form('找回密码',note('提交后由站长核实，并将重置链接发至账号邮箱。重置成功前，原密码仍可使用。')+
+  const f=form('找回密码',note('输入登录邮箱，查收一次性重置链接。重置成功前，原密码仍可使用。')+
     address(name.includes('@')?name:''),'提交重置申请',action('switch','返回登录'));
   $('#username').focus();
   bind('switch',()=>login('normal',$('#username').value));
   f.onsubmit=safe(async()=>{
     const username=$('#username').value.trim();
     await request('reset-request',{username});
-    dialog('已收到重置申请','<div class="portal-form">'+note('如果该邮箱对应可用账号，站长核实后会将链接发至该邮箱。请留意收件箱和垃圾邮件。')+
+    dialog('已收到重置申请','<div class="portal-form">'+note('如果该邮箱对应可用账号，请留意收件箱和垃圾邮件。未激活的账号会收到设置密码链接。')+
       '<div class="form-actions">'+action('back-login','返回登录',true)+'</div></div>');
     bind('back-login',()=>login('normal',username));
   });

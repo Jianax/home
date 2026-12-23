@@ -32,7 +32,7 @@ assert.equal((await get('/private/editor.js')).status,404);
 assert.equal((await get('/api/portal/admin/editor.js')).status,404);
 assert.equal((await get('/private/panel.js')).status,404);
 assert.equal((await get('/api/portal/admin/panel.js')).status,404);
-for(const part of ['api','base','credentials','identity','administration','space','publishing'])validFiles.add('server/cloud/'+part+'.mjs');
+for(const part of ['api','base','credentials','identity','administration','space','publishing','delivery'])validFiles.add('server/cloud/'+part+'.mjs');
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const file of files.filter(name=>/\.(?:html|m?js|css|json)$/.test(name))){

@@ -38,6 +38,11 @@ test('a new database has no sample identities and the workspace transition is ad
     db.exec(applications);
     db.exec(applications);
     assert.equal(db.prepare('SELECT MAX(version) v FROM schema_mark').get().v,7);
+    db.exec(read('migrations/0008_delivery.sql'));
+    assert.equal(db.prepare('SELECT MAX(version) v FROM schema_mark').get().v,8);
+    for(const table of ['delivery_jobs','delivery_agent']){
+      assert.equal(db.prepare('SELECT count(*) n FROM '+table).get().n,0);
+    }
     for(const table of ['receipts','application_notes','site_outbox']){
       assert.equal(db.prepare('SELECT count(*) n FROM '+table).get().n,0);
     }

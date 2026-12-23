@@ -4,7 +4,7 @@ import {request,form,bind,opt,action,safe,time,amount,alertBox} from '/v2/client
 const titles={requests:'申请审核',accounts:'成员与会话',activity:'活动记录',publish:'页面与媒体',storage:'存储核对'};
 const words={pending:'待审核',more:'需补充',approved:'已核准',rejected:'已拒绝',active:'已激活',disabled:'已停用'};
 let permissions=Object.create(null);
-let sender=null;
+let sender=null,delivery=null;
 const moduleName=k=>S.items[k]?.name||k;
 const api=(task,value)=>request('admin/'+task,value);
 const hint=msg=>'<p class="form-help">'+msg+'</p>';
@@ -53,6 +53,7 @@ async function load(next=tab){
   const accounts=await api('accounts');
   if(seq!==generation||!adminBox())return;
   people=accounts.accounts;allScopes=accounts.scopes;permissions=accounts.scopeLabels;
+  delivery=accounts.delivery;
   sender=/^[a-zA-Z0-9._+-]+@gmail\.com$/i.test(accounts.sender||'')?accounts.sender:null;
   if(next==='accounts')showPeople();
   if(next==='requests'){
@@ -111,6 +112,7 @@ function composeNotice(name,subject,text,proof=null,expires=0){
   sheet.addEventListener('close',clean,{once:true});
 }
 function deliver(reply,name,ticket=null){
+  if(reply.queued){closeSheet();tip('已加入自动发信队列');return}
   if(reply.purpose&&reply.proof){
     const link='https://www.jclaw.top/#'+reply.purpose+'/'+reply.proof;
     const setup=reply.purpose==='setup';
@@ -141,6 +143,7 @@ function showReceipts(items){
   adminBox().innerHTML='<div class="staff-split inbox-title"><h2>收到的申请</h2>'+
     '<button type="button" class="text-link" data-task="new" aria-label="登记收到的申请">'+icon('mail')+'登记邮件申请</button></div>'+
     (sender?'<a class="sender-note" href="'+esc(gmailCompose().href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">发件账号　'+esc(sender)+icon('exit')+'</a>':'')+
+    (delivery?hint((delivery.lastSeen&&Date.now()-delivery.lastSeen<600000?'自动发信已连接':'正在等待发信服务')+' · 待发 '+delivery.waiting+' · 需核对 '+delivery.problems):hint('自动发信未连接，需手动发送。'))+
     '<div class="inbox-tools"><div class="inbox-switch"><button data-bucket="open">待处理 '+size+'</button>'+
     '<button data-bucket="all">全部 '+items.length+'</button></div>'+
     '<label class="inbox-search">'+icon('search')+'<input id="find-application" type="search" placeholder="邮箱、产品或编号" aria-label="筛选申请"></label></div>'+

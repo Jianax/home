@@ -1,5 +1,6 @@
 import {context,publicUser,login,password,logout,requestReset,setEmailPassword} from './identity.mjs';
 import {minimumPasswordLength} from './credentials.mjs';
+import {dispatch} from './delivery.mjs';
 import {check,content,json,need,Problem,event,sql} from './base.mjs';
 import {admin,submitApplication} from './administration.mjs';
 import {space} from './space.mjs';
@@ -42,6 +43,7 @@ export async function portalApi(request,env,project,registry){
   if(!env.PORTAL_DB)return json({error:'暂时无法核对目录和授权'},503);
   try{
     const method=request.method;
+    if(path==='delivery')return await dispatch(request,env.PORTAL_DB,registry);
     need(['GET','POST','PUT'].includes(method),405,'不支持该操作');
     if(method!=='GET')need(request.headers.get('origin')===url.origin,403,'请从当前网站操作');
     const ctx=await context(request,env);

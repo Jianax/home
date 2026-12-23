@@ -29,7 +29,7 @@ stage('dist/index.html','tv/index.html',html=>{
 });
 for (const name of paths) stage('portal/v2/public/'+name,'v2/'+name);
 stage('portal/v2/edge.mjs','_worker.js');
-for(const part of ['api','base','credentials','identity','administration','space','publishing'])stage('portal/cloud/'+part+'.mjs','server/cloud/'+part+'.mjs');
+for(const part of ['api','base','credentials','identity','administration','space','publishing','delivery'])stage('portal/cloud/'+part+'.mjs','server/cloud/'+part+'.mjs');
 for(const name of extras)stage(name.startsWith('v2/')?'portal/v2/public/'+name.slice(3):'portal/'+name,name);
 stage('portal/cloud/client/panel.js','private/panel.js');
 stage('portal/cloud/client/editor.js','private/editor.js');

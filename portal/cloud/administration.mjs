@@ -1,6 +1,7 @@
 import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,Problem} from './base.mjs';
 import {credentials,invitation,username,emailAddress,emailInvitation,lockedAccount,digest} from './credentials.mjs';
 import {throttle} from './identity.mjs';
+import {enabled,notifySubmission,queueLink} from './delivery.mjs';
 const capability=(ctx,id)=>typeof id==='string'?ctx.registry.policies[id]?.scope:null;
 const version=v=>need(Number.isSafeInteger(v)&&v>0);
 const timeNow=()=>Date.now();
@@ -60,7 +61,8 @@ export async function submitApplication(ctx,b){
       now,actor?.id??null,actor?.id??null,module,ref),
     sql(db,`UPDATE receipts SET changed=?,revision=revision+1
       WHERE id=(SELECT receipt_id FROM application_notes WHERE ref=?) AND ref<>? AND changes()>0`,now,ref,ref),
-    gate(db,'EXISTS(SELECT 1 FROM application_notes WHERE ref=? AND fingerprint=?)',ref,fingerprint)
+    gate(db,'EXISTS(SELECT 1 FROM application_notes WHERE ref=? AND fingerprint=?)',ref,fingerprint),
+    notifySubmission(db,ref,now)
   );
   await batch(db,jobs);
   return json({received:true,ref});
@@ -96,7 +98,7 @@ async function decide(ctx,b){
   need(r.revision===b.revision,409,'申请已更新，请重新核对');
   const jobs=[guard(ctx,'admin'),
     gate(db,"EXISTS(SELECT 1 FROM receipts WHERE id=? AND revision=? AND status IN ('pending','more'))",r.id,r.revision)];
-  let account=null,invite;
+  let account=null,invite,queued=false;
   const now=timeNow();
   if(b.state==='approved'){
     jobs.push(gate(db,listed,'listing:'+r.module));
@@ -112,9 +114,10 @@ async function decide(ctx,b){
       need(!b.match,409,'关联的账号已发生变化');
       const byEmail=r.username.includes('@');
       const record=byEmail?lockedAccount():await credentials(b.initial,true);
-      account=uuid();invite=byEmail?await emailInvitation(r.username,'setup'):await invitation();
+      account=uuid();queued=byEmail&&!!await enabled(db);
+      if(!queued)invite=byEmail?await emailInvitation(r.username,'setup'):await invitation();
       jobs.push(sql(db,"INSERT INTO accounts(id,username,owner,status,salt,verifier,cost,created) VALUES(?,?,0,'pending',?,?,?,?)",account,r.username,record.salt,record.verifier,record.cost,now));
-      jobs.push(sql(db,'INSERT INTO activations(user_id,digest,expires) VALUES(?,?,?)',account,invite.hashed,invite.expires));
+      jobs.push(queued?queueLink(db,account,'setup',now,'admin'):sql(db,'INSERT INTO activations(user_id,digest,expires) VALUES(?,?,?)',account,invite.hashed,invite.expires));
     }
     jobs.push(sql(db,'INSERT OR IGNORE INTO grants VALUES(?,?,?,?)',account,b.scopes[0],now,a.id));
     jobs.push(event(db,a.id,'grant',account,r.module,b.scopes[0]));
@@ -122,7 +125,7 @@ async function decide(ctx,b){
   jobs.push(sql(db,'UPDATE receipts SET status=?,revision=revision+1,reviewer=?,changed=?,account_id=? WHERE id=?',b.state,a.id,now,account,r.id));
   jobs.push(event(db,a.id,b.state,account,r.module,r.id));
   await batch(db,jobs);
-  return json({account,status:b.state,...(invite?{proof:invite.proof,expires:invite.expires,purpose:invite.purpose}:{})});
+  return json({account,status:b.state,queued,...(invite?{proof:invite.proof,expires:invite.expires,purpose:invite.purpose}:{})});
 }
 
 async function manage(ctx,task,b){
@@ -154,6 +157,12 @@ async function manage(ctx,task,b){
     }
   }else if(task==='recover'){
     need(b.verified===true&&user.status!=='disabled',400,'请先核实身份和账号状态');
+    if(user.username.includes('@')&&await enabled(db)){
+      jobs.push(sql(db,'UPDATE accounts SET revision=revision+1 WHERE id=?',user.id),
+        queueLink(db,user.id,user.status==='active'?'reset':'setup',now,'admin'),event(db,a.id,'mail-link-issued',user.id));
+      await batch(db,jobs);
+      return json({ok:true,queued:true});
+    }
     if(user.username.includes('@')){
       invite=await emailInvitation(user.username,user.status==='active'?'reset':'setup');
       action='mail-link-issued';
@@ -184,7 +193,11 @@ async function accounts(ctx){
     FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now-ctx.retention*86400000,now,now,now);
   await batch(db,[guard(ctx,'admin'),event(db,a.id,'account-query',null)]);
   const from=await one(db,'SELECT address FROM site_outbox WHERE id=1');
-  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels,sender:from?.address||null});
+  const delivery=await one(db,`SELECT last_seen AS lastSeen,
+    (SELECT count(*) FROM delivery_jobs WHERE state='ready') waiting,
+    (SELECT count(*) FROM delivery_jobs WHERE state='failed' OR state='sending' AND claimed<?) problems
+    FROM delivery_agent WHERE id=1 AND enabled=1`,now-600000);
+  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels,sender:from?.address||null,delivery});
 }
 async function activity(ctx,query){
   const {db,auth:a}=ctx,conditions=['at>=?'],args=[Date.now()-ctx.retention*86400000];

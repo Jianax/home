@@ -1,4 +1,5 @@
 import {sql,rows,one,batch,gate,check,need,json,event,uuid,Problem} from './base.mjs';
+import {enabled,queueLink} from './delivery.mjs';
 import {validPassword,credentials,username,generate,digest,emailAddress,emailDigest,emailCredentials,requirePrepared} from './credentials.mjs';
 
 const sessionName='__Host-jclaw';
@@ -74,8 +75,14 @@ export async function requestReset(ctx,body){
   const name=emailAddress(body.username);
   await throttle(ctx,'help-client:'+(ctx.request.headers.get('CF-Connecting-IP')||'local'),12);
   await throttle(ctx,'help:'+name,3);
-  const user=await one(ctx.db,"SELECT id FROM accounts WHERE username=? AND status IN ('pending','active')",name);
-  if(user)await event(ctx.db,null,'password-request',user.id).run();
+  const user=await one(ctx.db,"SELECT id,status FROM accounts WHERE username=? AND status IN ('pending','active')",name);
+  if(user){
+    const work=[event(ctx.db,null,'password-request',user.id)];
+    if(await enabled(ctx.db)){
+      work.push(queueLink(ctx.db,user.id,user.status==='pending'?'setup':'reset',Date.now(),'public'));
+    }
+    await batch(ctx.db,work);
+  }
   return json({received:true});
 }
 // Only a pre-existing, individually invited account can use this. Roles and grants never come from the form.
