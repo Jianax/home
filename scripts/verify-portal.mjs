@@ -19,6 +19,7 @@ const get=async path=>worker.fetch(new Request('https://example.org'+path),env);
 assert.equal(version,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
 const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.html','settings/link-policy.js','server/config-api.js','server/products.mjs','server/catalog-api.mjs','server/static.mjs','server/version.mjs',...paths.map(name=>'v2/'+name)]);
 for(const name of extras)validFiles.add(name);
+for(const part of ['api','base','credentials','identity','administration'])validFiles.add('server/cloud/'+part+'.mjs');
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){

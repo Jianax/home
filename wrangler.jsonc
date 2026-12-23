@@ -3,6 +3,7 @@
   "name": "jclaw-home",
   "pages_build_output_dir": "./release/pages",
   "compatibility_date": "2026-09-17",
+  "compatibility_flags": ["nodejs_compat"],
   "kv_namespaces": [
     { "binding": "SITE_CONFIG", "id": "25ee2d486a774137838f98f9ad3ccd5f" }
   ]

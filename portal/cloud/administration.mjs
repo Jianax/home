@@ -1,0 +1,142 @@
+import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,Problem} from './base.mjs';
+import {credentials,invitation,username} from './credentials.mjs';
+const modules={review:'review:workspace',workbench:'workbench:use',learning:'learning:use'};
+const allowed=new Set(Object.values(modules));
+const capability=m=>Object.hasOwn(modules,m)?modules[m]:null;
+const version=v=>need(Number.isSafeInteger(v)&&v>0);
+const timeNow=()=>Date.now();
+const userGate=(db,id,revision)=>gate(db,"EXISTS(SELECT 1 FROM accounts WHERE id=? AND revision=? AND owner=0)",id,revision);
+
+async function receive(ctx,b){
+  const {db,auth:a}=ctx;
+  const name=username(b.username);
+  need(/^JC-[A-Z0-9]{16}$/.test(b.ref)&&capability(b.module),400,'请使用邮件中的申请编号和已开放的模块');
+  const id=uuid(),now=timeNow();
+  await batch(db,[guard(ctx,'admin'),
+    sql(db,`INSERT OR IGNORE INTO receipts(id,ref,username,module,status,received,changed,reviewer)
+      VALUES(?,?,?,?,'pending',?,?,?)`,id,b.ref,name,b.module,now,now,a.id),
+    sql(db,`INSERT INTO activity(at,actor,module,action,result,ref) SELECT ?,?,?,'receive','ok',? WHERE changes()>0`,now,a.id,b.module,id)
+  ]);
+  const row=await one(db,'SELECT * FROM receipts WHERE ref=?',b.ref);
+  need(row.username===name&&row.module===b.module,409,'该编号已登记到另一份申请');
+  return json(row);
+}
+async function decide(ctx,b){
+  const {db,auth:a}=ctx;
+  need(validId(b.id)&&['more','approved','rejected'].includes(b.state));version(b.revision);
+  const r=await one(db,'SELECT * FROM receipts WHERE id=?',b.id);need(r,404,'找不到申请');
+  if(['approved','rejected'].includes(r.status)){
+    need(b.state===r.status,409,'已完成的申请不能重新裁决');
+    return json({account:r.account_id,status:r.status,repeated:true});
+  }
+  need(r.revision===b.revision,409,'申请已更新，请重新核对');
+  const jobs=[guard(ctx,'admin'),
+    gate(db,"EXISTS(SELECT 1 FROM receipts WHERE id=? AND revision=? AND status IN ('pending','more'))",r.id,r.revision)];
+  let account=null,invite;
+  const now=timeNow();
+  if(b.state==='approved'){
+    need(b.verified===true,400,'须先在线下核实申请人本人');
+    need(Array.isArray(b.scopes)&&b.scopes.length===1&&b.scopes[0]===capability(r.module),400,'仅可选择本次申请所对应的单项权限');
+    const current=await one(db,'SELECT id,owner,status,revision FROM accounts WHERE username=?',r.username);
+    if(current){
+      need(!current.owner&&current.status==='active',409,'同名账号尚未激活、已停用或受保护，请先核对');
+      need(b.match===current.id,409,'发现同名账号，请先核实账户归属并明确关联');
+      account=current.id;
+      jobs.push(userGate(db,current.id,current.revision),sql(db,'UPDATE accounts SET revision=revision+1 WHERE id=?',account));
+    }else{
+      need(!b.match,409,'关联的账号已发生变化');
+      const record=await credentials(b.initial,true);
+      account=uuid();invite=await invitation();
+      jobs.push(sql(db,"INSERT INTO accounts(id,username,owner,status,salt,verifier,cost,created) VALUES(?,?,0,'pending',?,?,?,?)",account,r.username,record.salt,record.verifier,record.cost,now));
+      jobs.push(sql(db,'INSERT INTO activations(user_id,digest,expires) VALUES(?,?,?)',account,invite.hashed,invite.expires));
+    }
+    jobs.push(sql(db,'INSERT OR IGNORE INTO grants VALUES(?,?,?,?)',account,b.scopes[0],now,a.id));
+    jobs.push(event(db,a.id,'grant',account,r.module,b.scopes[0]));
+  }
+  jobs.push(sql(db,'UPDATE receipts SET status=?,revision=revision+1,reviewer=?,changed=?,account_id=? WHERE id=?',b.state,a.id,now,account,r.id));
+  jobs.push(event(db,a.id,b.state,account,r.module,r.id));
+  await batch(db,jobs);
+  return json({account,status:b.state,...(invite?{proof:invite.proof,expires:invite.expires}:{})});
+}
+
+async function manage(ctx,task,b){
+  const {db,auth:a}=ctx;
+  need(validId(b.id));version(b.revision);
+  const user=await one(db,'SELECT id,status,owner,activated,revision FROM accounts WHERE id=?',b.id);
+  need(user,404,'账号不存在');need(!user.owner,403,'唯一站长受保护');
+  need(user.revision===b.revision,409,'成员已更新，请刷新');
+  const jobs=[guard(ctx,'admin'),userGate(db,b.id,b.revision)],now=timeNow();
+  let action=task,field=null,module=null,invite;
+  if(task==='grant'){
+    need(allowed.has(b.scope)&&typeof b.enabled==='boolean');
+    need(user.status==='active',409,'成员须先完成激活');
+    action=b.enabled?'grant':'revoke';field=b.scope;module=b.scope.split(':')[0];
+    jobs.push(b.enabled?sql(db,'INSERT OR IGNORE INTO grants VALUES(?,?,?,?)',user.id,b.scope,now,a.id):
+      sql(db,'DELETE FROM grants WHERE user_id=? AND scope=?',user.id,b.scope));
+  }else if(task==='quota'){
+    need(Number.isSafeInteger(b.bytes)&&b.bytes>=0&&!!ctx.env.PORTAL_FILES,400,'请核实空间和配额');
+    jobs.push(sql(db,'UPDATE accounts SET quota=? WHERE id=?',b.bytes,user.id));
+  }else if(task==='status'){
+    need(typeof b.enabled==='boolean');
+    action=b.enabled?'restore':'disable';
+    need(b.enabled?user.status==='disabled':user.status!=='disabled',409,'账号状态已变化');
+    jobs.push(sql(db,'UPDATE accounts SET status=? WHERE id=?',b.enabled?(user.activated?'active':'pending'):'disabled',user.id));
+    if(!b.enabled){
+      jobs.push(sql(db,'UPDATE sessions SET ended=? WHERE user_id=? AND ended IS NULL',now,user.id));
+      jobs.push(sql(db,'UPDATE activations SET used=? WHERE user_id=? AND used IS NULL',now,user.id));
+      jobs.push(sql(db,'DELETE FROM grants WHERE user_id=?',user.id));
+    }
+  }else if(task==='recover'){
+    need(b.verified===true&&user.status!=='disabled',400,'请先核实身份和账号状态');
+    invite=await invitation();
+    const next=await credentials(b.initial,true);
+    jobs.push(sql(db,"UPDATE accounts SET status='pending',activated=NULL,salt=?,verifier=?,cost=? WHERE id=?",next.salt,next.verifier,next.cost,user.id));
+    jobs.push(sql(db,'INSERT OR REPLACE INTO activations(user_id,digest,expires,used) VALUES(?,?,?,NULL)',user.id,invite.hashed,invite.expires));
+    jobs.push(sql(db,'UPDATE sessions SET ended=? WHERE user_id=? AND ended IS NULL',now,user.id));
+  }else throw new Problem(404,'未知操作');
+  jobs.push(sql(db,'UPDATE accounts SET revision=revision+1 WHERE id=?',user.id),event(db,a.id,action,user.id,module,field));
+  await batch(db,jobs);
+  return json({ok:true,...(invite?{proof:invite.proof,expires:invite.expires}:{})});
+}
+async function accounts(ctx){
+  const {db,auth:a}=ctx,now=Date.now();
+  const list=await rows(db,`SELECT u.id,u.username,u.status,u.owner,u.quota,u.revision,u.last_login AS lastLogin,
+    (SELECT MAX(last_seen) FROM sessions WHERE user_id=u.id) AS lastActive,
+    (SELECT COUNT(*) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS sessions,
+    (SELECT group_concat(DISTINCT device) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS devices,
+    (SELECT group_concat(scope) FROM grants WHERE user_id=u.id) AS scopes,
+    (SELECT COALESCE(SUM(bytes),0) FROM space_versions WHERE owner_id=u.id) AS used
+    FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now,now);
+  await batch(db,[guard(ctx,'admin'),event(db,a.id,'account-query',null)]);
+  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:[...allowed]});
+}
+async function activity(ctx,query){
+  const {db,auth:a}=ctx,conditions=['at>=?'],args=[Date.now()-ctx.retention*86400000];
+  for(const [field,column] of [['user','subject'],['module','module'],['result','result']]){
+    const value=query.get(field);
+    if(value){need(value.length<=50);conditions.push(column+'=?');args.push(value)}
+  }
+  for(const [key,op] of [['from','>='],['to','<=']]){
+    const v=query.get(key);
+    if(v){need(/^\d{10,13}$/.test(v));conditions.push('at'+op+'?');args.push(Number(v))}
+  }
+  const events=await rows(db,'SELECT * FROM activity WHERE '+conditions.join(' AND ')+' ORDER BY at DESC,id DESC LIMIT 200',...args);
+  await batch(db,[guard(ctx,'admin'),event(db,a.id,'activity-query',null)]);
+  return json({events,retention:ctx.retention});
+}
+export async function admin(ctx,action,body,query){
+  check(ctx,'admin');const {auth:a,db}=ctx;
+  if(body){
+    if(action==='receive')return receive(ctx,body);
+    if(action==='decision')return decide(ctx,body);
+    return manage(ctx,action,body);
+  }
+  if(action==='accounts')return accounts(ctx);
+  if(action==='requests'){
+    const list=await rows(db,'SELECT * FROM receipts ORDER BY changed DESC LIMIT 200');
+    await batch(db,[guard(ctx,'admin'),event(db,a.id,'receipt-query',null)]);
+    return json({requests:list});
+  }
+  if(action==='activity')return activity(ctx,query);
+  throw new Problem(404,'未找到操作');
+}
