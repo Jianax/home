@@ -20,7 +20,8 @@ export async function context(request,env){
   const scopes=new Set();
   if(auth){
     if(auth.mode==='full')for(const row of await rows(db,'SELECT scope FROM grants WHERE user_id=?',auth.id))scopes.add(row.scope);
-    if(now-auth.last_seen>60000)await sql(db,'UPDATE sessions SET last_seen=? WHERE id=? AND ended IS NULL',now,auth.session).run();
+    const passive=new URL(request.url).pathname==='/api/portal/session';
+    if(!passive&&now-auth.last_seen>60000)await sql(db,'UPDATE sessions SET last_seen=? WHERE id=? AND ended IS NULL',now,auth.session).run();
   }
   return {request,db,env,auth,scopes};
 }
@@ -63,6 +64,7 @@ export async function login(ctx,body){
     sid,await digest(session),user.id,limited?'change':'full',now,now,now+seconds*1000,device(request.headers.get('user-agent')||'')));
   jobs.push(event(db,user.id,limited?'activation':'login',user.id,null,sid));
   jobs.push(sql(db,'DELETE FROM throttles WHERE until_ms<?',now));
+  jobs.push(sql(db,'DELETE FROM activity WHERE at<?',now-ctx.retention*86400000));
   await batch(db,jobs);
   return json({changeRequired:limited},200,{'Set-Cookie':cookie(session,seconds)});
 }

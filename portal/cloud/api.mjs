@@ -33,8 +33,9 @@ async function catalog(ctx,request,project){
 
 export async function portalApi(request,env,project,registry){
   const url=new URL(request.url),path=url.pathname.slice('/api/portal/'.length);
-  const enabled=env.PORTAL_READY==='1'&&env.PORTAL_DB&&safeOrigin(url);
-  if(!enabled)return project(request);
+  if(env.PORTAL_READY!=='1')return project(request);
+  if(!safeOrigin(url))return json({error:'请访问正式域名'},404);
+  if(!env.PORTAL_DB)return json({error:'暂时无法核对目录和授权'},503);
   try{
     const method=request.method;
     need(['GET','POST','PUT'].includes(method),405,'不支持该操作');

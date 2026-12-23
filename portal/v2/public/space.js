@@ -102,7 +102,8 @@ export async function mount(){
    if(!valid())return;
    retain(job);diff.hidden=false;
    mark('conflict','你的修改仍在编辑区。请核对后保留两份，或明确采用服务器版本。');
-   diff.innerHTML='<h3>服务器版本 · '+cloud.revision+'</h3><b>'+esc(cloud.name)+'</b><pre>'+esc(cloud.text)+'</pre>'+
+   diff.innerHTML='<div class="merge-columns"><div><h3>服务器版本 · '+cloud.revision+'</h3><b>'+esc(cloud.name)+'</b><pre>'+esc(cloud.text)+'</pre></div>'+
+     '<div><h3>本机修改</h3><b>'+esc(job.name)+'</b><pre>'+esc(decode(job.bytes))+'</pre></div></div>'+
      row(action('save-copy','保留我的副本',true),action('accept','采用服务器版本'));
    bind('accept',()=>{
      dialog('采用服务器版本',help('确认后当前设备未同步的这条修改将被替换。')+row(action('cancel','继续比较'),action('yes','确认采用',true)));

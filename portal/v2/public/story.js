@@ -2,6 +2,13 @@ import {$,S,esc,icon,button,renderAction} from './ui.js';
 import {visual,wirePlayer} from './media.js';
 
 let sequence=0;
+const attempts=new Map();
+async function moduleCode(id){
+  const step=attempts.get(id)||0;
+  // Browsers retain failed dynamic imports for the lifetime of the document.
+  try{return await import(moduleBase(id)+'detail.js'+(step?'?retry='+step:''))}
+  catch(error){attempts.set(id,step+1);throw error}
+}
 export function clearProduct(){
   sequence++;
   S.clearModule();S.clearModule=()=>{};
@@ -25,7 +32,7 @@ export async function showProduct(id,standalone=false){
   host.innerHTML='<div class="chapter-wait" role="status">正在读取介绍…</div>';
   try{
     const [mod,p]=await Promise.all([
-      import(moduleBase(id)+'detail.js'),
+      moduleCode(id),
       fetch('/api/portal/modules/'+encodeURIComponent(id),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}),
       css.ready
     ]);

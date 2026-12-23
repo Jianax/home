@@ -219,6 +219,23 @@ def check(args):
             p.locator('#theme').click();expect(p.locator('html')).to_have_attribute('data-theme','light')
             alt.close()
         note('Reduced motion, invalid theme, blocked localStorage and in-page override')
+        retry_context=browser.new_context(viewport={'width':1280,'height':720},color_scheme='light')
+        isolated=retry_context.new_page()
+        isolated.set_default_timeout(7000)
+        isolated.on('pageerror',lambda e:errors.append(str(e)))
+        path='**/modules/workbench/detail.js'
+        isolated.route(path,lambda route:route.abort('failed'))
+        isolated.goto(base+'/')
+        isolated.locator('.choices button[data-slide=workbench]').click()
+        expect(isolated.locator('#more')).to_have_attribute('data-loaded','unavailable')
+        expect(isolated.locator('#stage a[target]')).to_have_attribute('href',EXTERNAL['workbench'])
+        isolated.unroute(path)
+        isolated.locator('#more button[data-do=reloadModule]').click()
+        expect(isolated.locator('#more')).to_have_attribute('data-loaded','workbench')
+        isolated.locator('.choices button[data-slide=clinical]').click()
+        expect(isolated.locator('#more')).to_have_attribute('data-loaded','clinical')
+        retry_context.close()
+        note('Failed module is isolated, external action remains usable and retry restores the detail')
         assert not errors,errors
         assert not unexpected,unexpected
         browser.close()

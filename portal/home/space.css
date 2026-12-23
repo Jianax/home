@@ -11,6 +11,9 @@
 #sync-info,#file-status{margin:10px 0 0;color:var(--muted);line-height:1.7;font-size:14px}
 #conflict{margin:16px 0;padding:18px;border:1px solid var(--fine);border-radius:14px}
 #conflict h3{font-size:16px;margin-bottom:12px}
+.merge-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;overflow-wrap:anywhere}
+.merge-columns pre{max-height:28vh;overflow:auto}
+@media(max-width:570px){.merge-columns{grid-template-columns:1fr;gap:10px}}
 #conflict pre,.saved-text{font:16px/1.9 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .space-editor textarea{line-height:1.9;font-size:16px}
 @media(max-width:735px){.space-grid{grid-template-columns:1fr;gap:24px}.space-grid aside{border:0;padding-right:0}#space-list{max-height:180px}.storage-line{gap:10px 20px}}

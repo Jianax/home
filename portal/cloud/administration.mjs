@@ -121,7 +121,7 @@ async function activity(ctx,query){
     if(v){need(/^\d{10,13}$/.test(v));conditions.push('at'+op+'?');args.push(Number(v))}
   }
   const events=await rows(db,'SELECT * FROM activity WHERE '+conditions.join(' AND ')+' ORDER BY at DESC,id DESC LIMIT 200',...args);
-  await batch(db,[guard(ctx,'admin'),event(db,a.id,'activity-query',null)]);
+  await batch(db,[guard(ctx,'admin'),sql(db,'DELETE FROM activity WHERE at<?',args[0]),event(db,a.id,'activity-query',null)]);
   return json({events,retention:ctx.retention});
 }
 export async function admin(ctx,action,body,query){

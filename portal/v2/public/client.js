@@ -25,12 +25,12 @@ export const safe=(fn)=>async e=>{
   if(el?.disabled)return;
   if(el)el.disabled=true;
   const scope=sheet.open?sheet:document.querySelector('main');
-  const message=scope?.querySelector('.form-error');
+  const message=el?.closest('form')?.querySelector('.form-error')||scope?.querySelector('.form-error');
   if(message)message.hidden=true;
   try{return await fn(e)}
   catch(error){
     const s=error?.status?error.message:'连接中断，请保留输入后重试。';
-    if(message?.isConnected){message.textContent=s;message.hidden=false}
+    if(message?.isConnected){message.textContent=s;message.hidden=false;message.scrollIntoView({block:'nearest'})}
     else tip(s);
   }finally{if(el?.isConnected)el.disabled=false}
 };
