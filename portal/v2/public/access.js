@@ -55,21 +55,22 @@ export async function logout(){await request('logout',{});clearDrafts();expire()
 export function menu(){
   if(!S.user)return login();
   if(S.user.changeRequired)return change(true);
-  const hasSpace=S.user.scopes.includes('review:workspace');
+  const spaces=Object.values(S.items).filter(p=>p.authorized&&p.workspace);
   const canApply=Object.values(S.items).some(x=>x.requestable);
   dialog(esc(S.user.name),'<div class="portal-form">'+
     '<div class="user-actions">'+
-    (hasSpace?action('space',icon('box')+' 个人空间'):'')+action('profile',icon('user')+' 账户与权限')+
+    spaces.map(p=>action('space-'+p.id,icon('box')+' 个人空间'+(spaces.length>1?' · '+esc(p.name):''))).join('')+action('profile',icon('user')+' 账户与权限')+
     (canApply?action('apply',icon('mail')+' 增加权限'):'')+(S.user.owner?action('admin',icon('adjust')+' 站长后台'):'')+'</div>'+
     privacy()+'<div class="form-actions">'+action('password','修改密码')+action('logout','退出登录')+'</div></div>');
-  for(const key of ['profile','admin','space'])bind(key,()=>go(key));
+  for(const key of ['profile','admin'])bind(key,()=>go(key));
+  for(const p of spaces)bind('space-'+p.id,()=>go('space/'+p.id));
   bind('apply',()=>requestAccount(S.items[S.current]?.requestable?S.current:undefined));
   bind('password',()=>change(false));bind('logout',logout);
 }
 export function work(id){
   if(!S.user)return login();
   if(id.startsWith('edit-')&&S.user.owner)return go('admin/'+id.slice(5));
-  if(id==='review'&&S.user.scopes.includes('review:workspace'))return go('space/review');
+  if(S.items[id]?.authorized&&S.items[id].workspace)return go('space/'+id);
   tip('该模块尚未接通');
 }
 export async function accountRoute(page,id){
@@ -81,9 +82,10 @@ export async function accountRoute(page,id){
       if(document.body.classList.contains('view-admin'))await admin.mount(id);
       return;
     }
-    if(page==='space'&&S.user.scopes.includes('review:workspace')){
+    if(page==='space'&&!id)id='review';
+    if(page==='space'&&S.items[id]?.authorized&&S.items[id].workspace){
       const workspace=await import('./space.js');
-      if(document.body.classList.contains('view-space'))await workspace.mount();
+      if(document.body.classList.contains('view-space'))await workspace.mount(id);
       return;
     }
     if(page==='profile'){

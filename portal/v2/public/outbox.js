@@ -16,15 +16,16 @@ async function run(mode,fn){
   }finally{db.close()}
 }
 const encode=new TextEncoder();
-export async function queueFor(user){
-  const {material}=await request('space/key',{owner:user});
+export async function queueFor(user,module){
+  const {material}=await request('modules/'+encodeURIComponent(module)+'/space/key',{owner:user});
   const raw=Uint8Array.from(atob(material.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
   raw.fill(0);
-  const prefix='review:'+user+':';
+  const prefix=module+':'+user+':';
   const algorithm=(iv,id)=>({name:'AES-GCM',iv,additionalData:encode.encode(prefix+id)});
   return {
     async save(job){
+      if(job.owner!==user||job.module!==module)throw Error('Outbox context changed');
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const {bytes,...meta}=job;
       const header=encode.encode(JSON.stringify(meta)+'\n');
@@ -41,7 +42,9 @@ export async function queueFor(user){
         const raw=new Uint8Array(await crypto.subtle.decrypt(algorithm(packed.iv,name.slice(prefix.length)),key,packed.cipher));
         const i=raw.indexOf(10);
         const meta=JSON.parse(new TextDecoder().decode(raw.slice(0,i)));
-        if(meta.owner===user)list.push({...meta,bytes:raw.slice(i+1)});
+        if(meta.owner===user&&(meta.module===module||(!meta.module&&module==='review'))){
+          list.push({...meta,module,bytes:raw.slice(i+1)});
+        }
       }
       return list.sort((a,b)=>a.at-b.at);
     },

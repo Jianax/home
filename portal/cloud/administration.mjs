@@ -1,8 +1,6 @@
 import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,Problem} from './base.mjs';
 import {credentials,invitation,username} from './credentials.mjs';
-const modules={review:'review:workspace',workbench:'workbench:use',learning:'learning:use'};
-const allowed=new Set(Object.values(modules));
-const capability=m=>Object.hasOwn(modules,m)?modules[m]:null;
+const capability=(ctx,id)=>typeof id==='string'?ctx.registry.policies[id]?.scope:null;
 const version=v=>need(Number.isSafeInteger(v)&&v>0);
 const timeNow=()=>Date.now();
 const userGate=(db,id,revision)=>gate(db,"EXISTS(SELECT 1 FROM accounts WHERE id=? AND revision=? AND owner=0)",id,revision);
@@ -10,7 +8,7 @@ const userGate=(db,id,revision)=>gate(db,"EXISTS(SELECT 1 FROM accounts WHERE id
 async function receive(ctx,b){
   const {db,auth:a}=ctx;
   const name=username(b.username);
-  need(/^JC-[A-Z0-9]{16}$/.test(b.ref)&&capability(b.module),400,'请使用邮件中的申请编号和已开放的模块');
+  need(/^JC-[A-Z0-9]{16}$/.test(b.ref)&&capability(ctx,b.module),400,'请使用邮件中的申请编号和已开放的模块');
   const id=uuid(),now=timeNow();
   await batch(db,[guard(ctx,'admin'),
     sql(db,`INSERT OR IGNORE INTO receipts(id,ref,username,module,status,received,changed,reviewer)
@@ -36,7 +34,7 @@ async function decide(ctx,b){
   const now=timeNow();
   if(b.state==='approved'){
     need(b.verified===true,400,'须先在线下核实申请人本人');
-    need(Array.isArray(b.scopes)&&b.scopes.length===1&&b.scopes[0]===capability(r.module),400,'仅可选择本次申请所对应的单项权限');
+    need(Array.isArray(b.scopes)&&b.scopes.length===1&&!!capability(ctx,r.module)&&b.scopes[0]===capability(ctx,r.module),400,'仅可选择本次申请所对应的单项权限');
     const current=await one(db,'SELECT id,owner,status,revision FROM accounts WHERE username=?',r.username);
     if(current){
       need(!current.owner&&current.status==='active',409,'同名账号尚未激活、已停用或受保护，请先核对');
@@ -68,7 +66,7 @@ async function manage(ctx,task,b){
   const jobs=[guard(ctx,'admin'),userGate(db,b.id,b.revision)],now=timeNow();
   let action=task,field=null,module=null,invite;
   if(task==='grant'){
-    need(allowed.has(b.scope)&&typeof b.enabled==='boolean');
+    need(typeof b.scope==='string'&&Object.hasOwn(ctx.registry.scopeLabels,b.scope)&&typeof b.enabled==='boolean');
     need(user.status==='active',409,'成员须先完成激活');
     action=b.enabled?'grant':'revoke';field=b.scope;module=b.scope.split(':')[0];
     jobs.push(b.enabled?sql(db,'INSERT OR IGNORE INTO grants VALUES(?,?,?,?)',user.id,b.scope,now,a.id):
@@ -105,10 +103,11 @@ async function accounts(ctx){
     (SELECT COUNT(*) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS sessions,
     (SELECT group_concat(DISTINCT device) FROM sessions WHERE user_id=u.id AND ended IS NULL AND expires>? AND mode='full') AS devices,
     (SELECT group_concat(scope) FROM grants WHERE user_id=u.id) AS scopes,
-    (SELECT COALESCE(SUM(bytes),0) FROM space_versions WHERE owner_id=u.id) AS used
-    FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now,now);
+    (SELECT COALESCE(SUM(bytes),0) FROM space_versions WHERE owner_id=u.id) AS used,
+    (SELECT COALESCE(SUM(bytes),0) FROM reservations WHERE owner_id=u.id AND until_ms>?) AS reserved
+    FROM accounts u ORDER BY owner DESC, created DESC LIMIT 200`,now,now,now);
   await batch(db,[guard(ctx,'admin'),event(db,a.id,'account-query',null)]);
-  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:[...allowed]});
+  return json({accounts:list.map(x=>({...x,owner:!!x.owner,scopes:x.scopes?.split(',')||[]})),scopes:Object.keys(ctx.registry.scopeLabels),scopeLabels:ctx.registry.scopeLabels});
 }
 async function activity(ctx,query){
   const {db,auth:a}=ctx,conditions=['at>=?'],args=[Date.now()-ctx.retention*86400000];

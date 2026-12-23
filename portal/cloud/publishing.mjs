@@ -1,4 +1,4 @@
-import {batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,privateHeaders,Problem} from './base.mjs';
+import {range,batch,check,event,gate,guard,json,need,one,rows,sql,uuid,validId,privateHeaders,Problem} from './base.mjs';
 
 const pageKinds=['copy','picture','film','listing'];
 const blocks=['task','picture','media','instructions','note'];
@@ -10,7 +10,7 @@ const types={
   video:['video/mp4','video/webm'],
   captions:['text/vtt']
 };
-const scope=id=>({review:'review:workspace',workbench:'workbench:use',learning:'learning:use'})[id];
+const scope=(ctx,id)=>ctx.registry.policies[id]?.scope;
 const currentEdition=(ctx,id)=>ctx.registry.editions[id];
 const valid=(ctx,id)=>Object.hasOwn(ctx.registry.products,id);
 function parse(row){
@@ -47,7 +47,7 @@ async function visibleMap(ctx){
   return new Map(list.map(row=>[row.key,parse(row)]));
 }
 function canView(ctx,id,record){
-  return record&&(record.scope==='public'||(record.scope==='members'&&scope(id)&&ctx.scopes.has(scope(id))));
+  return record&&(record.scope==='public'||(record.scope==='members'&&scope(ctx,id)&&ctx.scopes.has(scope(ctx,id))));
 }
 export async function liveOptions(ctx,capabilities){
   const latest=await visibleMap(ctx),hidden=[],overrides={},details={};
@@ -87,7 +87,7 @@ export async function state(ctx,id){
   out.modules=ctx.registry.order.map(key=>({id:key,name:ctx.registry.products[key].name,listed:all.get('listing:'+key)?.value!==false}));
   out.hasLink=!!ctx.registry.products[id].url;
   out.planned=ctx.registry.products[id].status==='planned';
-  out.restricted=!!scope(id);
+  out.restricted=!!scope(ctx,id);
   out.mediaEnabled=!!ctx.env.PORTAL_FILES&&out.mediaLimit>0;
   out.incompatible=!!out.film.value&&out.film.value.appliesTo!==out.edition;
   await guard(ctx,'admin').run();
@@ -112,7 +112,7 @@ export async function upload(ctx,id,kind){
   need(store&&Number.isSafeInteger(limit)&&limit>0,503,'未配置媒体存储或传输上限');
   const mime=req.headers.get('content-type')?.split(';')[0];
   const scopeValue=req.headers.get('x-public-approval')==='yes'?'public':req.headers.get('x-public-approval')==='members'?'members':null;
-  need(scopeValue&&(scopeValue==='public'||scope(id)),400,'请确认素材的展示范围');
+  need(scopeValue&&(scopeValue==='public'||scope(ctx,id)),400,'请确认素材的展示范围');
   need(Object.hasOwn(types,kind)&&types[kind].includes(mime),422,'不支持此素材格式');
   const length=Number(req.headers.get('content-length'));
   need(Number.isSafeInteger(length)&&length>0&&length<=limit&&(kind!=='captions'||length<=524288),413,'请检查文件大小或上传配置');
@@ -154,7 +154,7 @@ async function validate(ctx,key,value){
   }
   need(product.status!=='planned',403,'待上线项目不开放此能力');
   if(value===null)return null;
-  need(value&&(value.scope==='public'||value.scope==='members'&&scope(id)),400,'请核实展示范围');
+  need(value&&(value.scope==='public'||value.scope==='members'&&scope(ctx,id)),400,'请核实展示范围');
   const make=async part=>{
     const asset=await resource(ctx,id,part,value[part],value.scope);
     const object=await ctx.env.PORTAL_FILES.head(asset.object_key);
@@ -230,14 +230,6 @@ export async function manageContent(ctx,path,body){
   await batch(ctx.db,[guard(ctx,'admin'),sql(ctx.db,'UPDATE media_checks SET played=1 WHERE draft=? AND session_id=?',p.id,actor.session)]);
   return json({ok:true});
 }
-function range(header,size){
-  const m=/^bytes=(\d*)-(\d*)$/.exec(header);
-  need(m&&(m[1]||m[2]),416,'无效的读取范围');
-  const start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]));
-  const end=m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;
-  need(start<=end,416,'无效的读取范围');
-  return {offset:start,length:end-start+1};
-}
 export async function media(ctx,route,privatePreview=false){
   const {request,db,auth}=ctx;
   let record,id,family,part;
@@ -265,7 +257,7 @@ export async function media(ctx,route,privatePreview=false){
     await batch(db,[guard(ctx,'admin'),
       sql(db,`INSERT INTO media_checks(draft,session_id,seen) VALUES(?,?,?)
        ON CONFLICT(draft,session_id) DO UPDATE SET seen=seen|excluded.seen`,record.id,auth.session,parts[part])]);
-  }else if(record.value.scope==='members')await guard(ctx,scope(id)).run();
+  }else if(record.value.scope==='members')await guard(ctx,scope(ctx,id)).run();
   const headers={...privateHeaders,'Content-Type':asset.mime,'Content-Length':String(slice?.length||asset.bytes)};
   if(part==='video')headers['Accept-Ranges']='bytes';
   if(slice)headers['Content-Range']='bytes '+slice.offset+'-'+(slice.offset+slice.length-1)+'/'+asset.bytes;

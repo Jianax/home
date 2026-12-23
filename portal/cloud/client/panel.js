@@ -3,7 +3,7 @@ import {request,form,bind,opt,action,safe,time,amount,alertBox} from '/v2/client
 
 const titles={requests:'申请审核',accounts:'成员与会话',activity:'活动记录',publish:'页面与媒体'};
 const words={pending:'待审核',more:'需补充',approved:'已核准',rejected:'已拒绝',active:'已激活',disabled:'已停用'};
-const permissions={'review:workspace':'BE 报告审核 · 个人空间','workbench:use':'BE Workbench · 门户授权','learning:use':'临研知视 · 门户授权'};
+let permissions=Object.create(null);
 const moduleName=k=>S.items[k]?.name||k;
 const api=(task,value)=>request('admin/'+task,value);
 const hint=msg=>'<p class="form-help">'+msg+'</p>';
@@ -39,7 +39,7 @@ async function load(next=tab){
   }
   const accounts=await api('accounts');
   if(seq!==generation||!adminBox())return;
-  people=accounts.accounts;allScopes=accounts.scopes;
+  people=accounts.accounts;allScopes=accounts.scopes;permissions=accounts.scopeLabels;
   if(next==='accounts')showPeople();
   if(next==='requests'){
     const data=await api('requests');
@@ -107,7 +107,7 @@ function showPeople(){
     (p.owner?'唯一站长':p.status==='pending'?'待激活':words[p.status])+'　'+p.sessions+' 个有效会话</small></button>').join('')+
     '</aside><section><h2>'+esc(user.username)+'</h2>'+
     row('有效会话',user.sessions+' 个')+row('最近登录',time(user.lastLogin))+row('最近活动',time(user.lastActive))+
-    row('设备概况',esc(user.devices||'—'))+row('已用 / 配额',amount(user.used)+' / '+(user.quota?amount(user.quota):'未配置'))+
+    row('设备概况',esc(user.devices||'—'))+row('已用 / 配额',amount(user.used)+' / '+(user.quota?amount(user.quota):'未配置'))+row('同步预留',amount(user.reserved))+
     hint('有效会话不代表正在操作。此处只提供必要摘要，无法浏览成员的私人文件。')+
     (user.owner?hint('已保护唯一站长身份。'):btns(
       user.status==='active'?action('grant','调整授权',true):'',
@@ -145,7 +145,7 @@ const verbs={
 };
 async function activity(seq){
  const ids=new Map(people.map(p=>[p.id,p.username]));
- const resultText={ok:'成功',denied:'未通过',conflict:'版本冲突',failed:'失败'};
+ const resultText={ok:'成功',denied:'未通过',conflict:'版本冲突',expired:'会话失效',quota:'配额不足',failed:'失败'};
  adminBox().innerHTML='<form id="filters-activity" class="staff-filters">'+
    '<label>账户<select name="user">'+opt('','全部')+people.map(p=>opt(p.id,p.username)).join('')+'</select></label>'+
    '<label>模块<select name="module">'+opt('','全部')+Object.values(S.items).map(p=>opt(p.id,p.name)).join('')+'</select></label>'+

@@ -1,4 +1,5 @@
 // Public description only. Availability of an attachment is always checked separately.
+export const access=Object.freeze({scope:'review:workspace',label:'BE 报告审核 · 个人空间',kinds:['opinion','file'],capability:'我的审核意见'});
 export default {id:'review',name:'BE 报告审核',short:'报告与支持资料核对',kind:'Skill',status:'member',stage:'报告交付',color:'#007e78',
   application:'站长按模块审核。获批后可在个人空间整理复核意见。Skill 下载和后续更新待接入。',
   prompt:'例如，提交报告前，我想核对正文和附表的引用。',

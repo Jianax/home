@@ -26,12 +26,29 @@ export function check(ctx,scope=''){
   else if(scope)need(ctx.scopes.has(scope),403,'该操作尚未获得授权');
   return a;
 }
-export function guard(ctx,scope=''){
+function access(ctx,scope){
   const a=check(ctx,scope);
+  const flags=scope==='admin'?'AND u.owner=1':scope?'AND EXISTS(SELECT 1 FROM grants g WHERE g.user_id=u.id AND g.scope=?)':'';
+  const listed=ctx.workspace?`AND u.revision=? AND COALESCE(
+      (SELECT value FROM content_versions WHERE key=? ORDER BY revision DESC LIMIT 1),'true')='true'`:'';
   const where=`EXISTS(SELECT 1 FROM sessions s INNER JOIN accounts u ON u.id=s.user_id
     WHERE s.id=? AND u.id=? AND u.status='active' AND s.mode='full' AND s.ended IS NULL AND s.expires>?
-    ${scope==='admin'?'AND u.owner=1':scope?'AND EXISTS(SELECT 1 FROM grants g WHERE g.user_id=u.id AND g.scope=?)':''})`;
-  return gate(ctx.db,where,a.session,a.id,Date.now(),...(scope&&scope!=='admin'?[scope]:[]));
+    ${flags} ${listed})`;
+  return [where,a.session,a.id,Date.now(),...(scope&&scope!=='admin'?[scope]:[]),...(ctx.workspace?[a.revision,'listing:'+ctx.workspace.id]:[])];
+}
+export function guard(ctx,scope=''){return gate(ctx.db,...access(ctx,scope))}
+export async function recheck(ctx,scope=''){
+  const [where,...params]=access(ctx,scope);
+  const pass=await one(ctx.db,'SELECT 1 AS ok WHERE '+where,...params);
+  need(pass?.ok===1,403,'访问状态已变化，请重新核实权限');
+}
+export function range(header,size){
+  const m=/^bytes=(\d*)-(\d*)$/.exec(header);
+  need(m&&(m[1]||m[2]),416,'无效的读取范围');
+  const start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]));
+  const end=m[1]&&m[2]?Math.min(size-1,Number(m[2])):size-1;
+  need(start<=end,416,'无效的读取范围');
+  return {offset:start,length:end-start+1};
 }
 export const privateHeaders={'Cache-Control':'private, no-store','Content-Type':'application/json;charset=utf-8',
   'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'};

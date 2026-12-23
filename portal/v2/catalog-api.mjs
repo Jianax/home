@@ -1,11 +1,11 @@
-import {products,order,mediaFields} from './products.mjs';
+import {products,order,registry,mediaFields} from './products.mjs';
 
 // Only these previously public entry pages may be opened. Business sites control their own sign-in.
 const sites = new Set(['https://cth.jclaw.top/home','https://be-workbench.jclaw.top/','https://cv.jclaw.top/']);
 export const planned = new Set(order.filter(id=>products[id].status==='planned'));
 export function project(product,copy={},capability={}){
   const {id,kind,name,short,stage,keywords,steps,input,output,limit,edition}=product;
-  const locked=planned.has(id);
+  const locked=planned.has(id)||product.status==='planned';
   const status=locked?'planned':product.status;
   const result={id,kind,name,short,stage,keywords,steps,input,output,limit,edition,status,
     summary:typeof copy.summary==='string' && copy.summary.trim()?copy.summary.trim():product.summary,
@@ -36,6 +36,7 @@ export const json=(data,status=200)=>new Response(JSON.stringify(data),{status,h
 const fold=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
 
 export function catalogResponse(request,options={}){
+  const {products,order}=options.registry||registry;
   const {pathname,searchParams}=new URL(request.url);
   if(request.method!=='GET')return json({error:'仅可读取公开内容'},405);
   const omitted=new Set(options.hidden||[]);

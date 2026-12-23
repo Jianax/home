@@ -6,14 +6,13 @@ import {liveOptions,manageContent,media,state,upload} from './publishing.mjs';
 
 const safeOrigin=url=>url.origin==='https://www.jclaw.top'||url.protocol==='http:'&&url.hostname==='127.0.0.1';
 const catalogPath=path=>['home','catalog'].includes(path)||/^modules\/[a-z0-9-]+$/.test(path);
-const scopeMap={review:'review:workspace',workbench:'workbench:use',learning:'learning:use'};
 async function catalog(ctx,request,project){
   const capabilities={};
-  if(ctx.auth?.mode==='full')for(const [id,key] of Object.entries(scopeMap)){
+  if(ctx.auth?.mode==='full')for(const [id,{scope:key}] of Object.entries(ctx.registry.policies)){
     capabilities[id]={authorized:ctx.scopes.has(key),download:false};
   }
   const {options,details,style}=await liveOptions(ctx,capabilities);
-  const response=project(request,options);
+  const response=project(request,{...options,registry:ctx.registry});
   if(!response.ok)return response;
   const data=await response.json();
   for(const item of data.items||[data]){
@@ -26,7 +25,11 @@ async function catalog(ctx,request,project){
       if(!copy.enableLink){delete item.url;delete item.action}
       else if(item.url)item.action=copy.action;
     }
-    if(item.id==='review'&&item.authorized)item.capability='我的审核意见';
+    const permissions=ctx.registry.policies[item.id];
+    if(item.authorized&&permissions?.kinds.length){
+      item.capability=permissions.capability;
+      item.workspace={kinds:permissions.kinds};
+    }
   }
   return json(data.items?{...data,style,connected:true,viewer:publicUser(ctx),retention:ctx.retention}:data);
 }
@@ -46,9 +49,10 @@ export async function portalApi(request,env,project,registry){
     if(catalogPath(path))return await catalog(ctx,request,project);
     if(method==='GET'&&path.startsWith('media/'))return await media(ctx,path.split('/').slice(1));
     if(method==='GET'&&path==='session')return json({viewer:publicUser(ctx),retention:ctx.retention});
-    if(path.startsWith('space/')){
-      return await space(ctx,path.slice(6).split('/'));
-    }
+    const match=/^modules\/([a-z][a-z0-9-]*)\/space\/(.+)$/.exec(path);
+    if(match)return await space(ctx,match[1],match[2].split('/'));
+    // Keep the original path pointed at its original module, regardless of submitted fields.
+    if(path.startsWith('space/'))return await space(ctx,'review',path.slice(6).split('/'));
     if(path.startsWith('admin/')){
       const [,kind,id,part]=path.split('/');
       if(kind==='content'&&method==='GET')return await state(ctx,id);
@@ -70,7 +74,7 @@ export async function portalApi(request,env,project,registry){
       if(path==='password')return await password(ctx,data);
       if(path==='logout')return await logout(ctx);
       if(path==='visit'){
-        const u=check(ctx);need(Object.hasOwn(scopeMap,data.module)||data.module==='clinical');
+        const u=check(ctx);need(typeof data.module==='string'&&Object.hasOwn(registry.products,data.module)&&registry.products[data.module].status!=='planned');
         await event(ctx.db,u.id,'view-info',u.id,data.module).run();return json({ok:true});
       }
     }
