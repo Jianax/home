@@ -1,7 +1,7 @@
 import {$,$$,S,root,esc,icon,dialog,closeSheet,tip,sheet} from '/v2/ui.js';
 import {request,form,bind,opt,action,safe,time,amount,alertBox} from '/v2/client.js';
 
-const titles={requests:'申请审核',accounts:'成员与会话',activity:'活动记录',publish:'页面与媒体'};
+const titles={requests:'申请审核',accounts:'成员与会话',activity:'活动记录',publish:'页面与媒体',storage:'存储核对'};
 const words={pending:'待审核',more:'需补充',approved:'已核准',rejected:'已拒绝',active:'已激活',disabled:'已停用'};
 let permissions=Object.create(null);
 const moduleName=k=>S.items[k]?.name||k;
@@ -32,6 +32,17 @@ async function load(next=tab){
   $$('.staff-tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.panel===next?'page':'false'));
   adminBox().innerHTML=hint('读取中…');
   $('.account-page .form-error').hidden=true;
+  if(next==='storage'){
+    const d=await api('storage');if(seq!==generation||!adminBox())return;
+    adminBox().innerHTML='<h2>门户存储</h2>'+hint('核对时间 '+time(d.checkedAt)+'（北京时间）。统计包含历史版本，不显示私人文件名或正文。')+
+      row('个人空间',amount(d.personalBytes))+row('运营素材',amount(d.mediaBytes))+
+      row('有效上传预留',amount(d.reservedBytes))+row('过期预留',d.expired+' 项')+
+      row(d.complete?'私有桶合计':'已检查对象',amount(d.storedBytes)+' · '+d.count+' 项')+
+      (d.complete?row('记录缺少对应文件',d.missing+' 项')+row('未关联的文件',d.unreferenced+' 项')+row('大小不一致',d.mismatches+' 项'):
+       hint('本次最多核对 '+d.limit+' 项，未完成全量比对，不能据此判断缺件。'))+
+      hint('仅统计当前门户，不能据此推算整个 Cloudflare 账户的剩余额度。发现差异需人工核对，不会自动删除。');
+    return;
+  }
   if(next==='publish'){
     const editor=await import('/api/portal/admin/editor.js');
     if(seq===generation)await editor.mount(adminBox(),productId);
@@ -140,7 +151,7 @@ const verbs={
   login:'登录',logout:'退出',activation:'首次核验',activated:'完成激活','owner-enrollment':'站长登记','owner-recovery':'站长找回',
   'password-change':'修改密码','view-info':'阅读产品介绍',receive:'登记邮件',more:'需补充',approved:'核准',rejected:'拒绝',
   grant:'授予权限',revoke:'撤销权限',disable:'停用',restore:'恢复',recover:'重发凭证',quota:'设置配额',
-  'account-query':'查询成员','receipt-query':'查询申请','activity-query':'查询活动',
+  'account-query':'查询成员','receipt-query':'查询申请','activity-query':'查询活动','storage-query':'核对存储',
   sync:'同步',download:'下载附件',publish:'发布',rollback:'回退',preview:'预览',upload:'上传素材'
 };
 async function activity(seq){

@@ -123,6 +123,39 @@ async function activity(ctx,query){
   await batch(db,[guard(ctx,'admin'),sql(db,'DELETE FROM activity WHERE at<?',args[0]),event(db,a.id,'activity-query',null)]);
   return json({events,retention:ctx.retention});
 }
+// Bounded, manual inventory. Never return user filenames, request IDs, object keys or content.
+async function storage(ctx){
+  const {db,auth:a}=ctx,bucket=ctx.env.PORTAL_FILES;
+  need(bucket,503,'文件存储尚未接通');
+  const cap=2000,now=Date.now();
+  const stats=await one(db,`SELECT
+    (SELECT COALESCE(SUM(bytes),0) FROM space_versions) AS personalBytes,
+    (SELECT COALESCE(SUM(bytes),0) FROM media_assets) AS mediaBytes,
+    (SELECT COALESCE(SUM(bytes),0) FROM reservations WHERE until_ms>?) AS reservedBytes,
+    (SELECT COUNT(*) FROM reservations WHERE until_ms<=?) AS expired`,now,now);
+  const refs=await rows(db,`SELECT object_key,bytes,1 AS committed FROM space_versions
+    UNION ALL SELECT object_key,bytes,1 FROM media_assets
+    UNION ALL SELECT object_key,bytes,0 FROM reservations LIMIT ?`,cap+1);
+  const outstanding=new Map(refs.map(r=>[r.object_key,r]));
+  let cursor,count=0,storedBytes=0,unreferenced=0,mismatches=0,complete=refs.length<=cap;
+  for(let page=0;page<4;page++){
+    const batchInfo=await bucket.list({limit:500,...(cursor?{cursor}:{})});
+    for(const obj of batchInfo.objects){
+      const record=outstanding.get(obj.key);
+      count++;storedBytes+=obj.size;
+      if(!record)unreferenced++;
+      else if(obj.size!==record.bytes)mismatches++;
+      outstanding.delete(obj.key);
+    }
+    if(!batchInfo.truncated)break;
+    if(page===3||!batchInfo.cursor){complete=false;break}
+    cursor=batchInfo.cursor;
+  }
+  const missing=[...outstanding.values()].filter(x=>x.committed).length;
+  await batch(db,[guard(ctx,'admin'),event(db,a.id,'storage-query',null)]);
+  return json({...stats,checkedAt:now,count,storedBytes,complete,limit:cap,
+    ...(complete?{unreferenced,mismatches,missing}:{unreferenced:null,mismatches:null,missing:null})});
+}
 export async function admin(ctx,action,body,query){
   check(ctx,'admin');const {auth:a,db}=ctx;
   if(body){
@@ -131,6 +164,7 @@ export async function admin(ctx,action,body,query){
     return manage(ctx,action,body);
   }
   if(action==='accounts')return accounts(ctx);
+  if(action==='storage')return storage(ctx);
   if(action==='requests'){
     const list=await rows(db,'SELECT * FROM receipts ORDER BY changed DESC LIMIT 200');
     await batch(db,[guard(ctx,'admin'),event(db,a.id,'receipt-query',null)]);
