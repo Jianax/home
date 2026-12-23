@@ -3,7 +3,7 @@ import {portalApi} from './server/cloud/api.mjs';
 import {products,order,editions} from './server/products.mjs';
 import {catalogResponse,json} from './server/catalog-api.mjs';
 import {documentPath,paths,security,extras} from './server/static.mjs';
-import {version} from './server/version.mjs';
+import {version,release} from './server/version.mjs';
 
 const publicAssets=new Set(paths.map(name=>'/v2/'+name));
 for(const path of extras)publicAssets.add('/'+path);
@@ -26,7 +26,7 @@ export default {
     if(path.startsWith('/api/portal/'))return portalApi(request,env,catalogResponse,{products,order,editions});
     if(path.startsWith('/api/'))return handleApi(request,env);
     if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'不支持此操作'},405);
-    if(path==='/version.json')return json({revision:version});
+    if(path==='/version.json')return json({revision:version,release});
     if(path==='/tv'||path==='/tv/index.html')return Response.redirect(new URL('/tv/',url),302);
     if(path==='/index.html')return Response.redirect(new URL('/',url),302);
     if(path==='/tv/')return complete(await env.ASSETS.fetch(request),'tv');

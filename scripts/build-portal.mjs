@@ -30,7 +30,8 @@ for(const id of order)stage('portal/modules/'+id+'/manifest.mjs','modules/'+id+'
 for(const name of ['products.mjs','catalog-api.mjs','static.mjs'])stage('portal/v2/'+name,'server/'+name);
 stage('src/server/config-api.js','server/config-api.js');
 stage('src/settings/link-policy.js','settings/link-policy.js');
-pkg.set('server/version.mjs',Buffer.from('export const version='+JSON.stringify(revision)+';\n'));
+const {version:release}=JSON.parse(readFileSync(join(base,'package.json'),'utf8'));
+pkg.set('server/version.mjs',Buffer.from('export const version='+JSON.stringify(revision)+';\nexport const release='+JSON.stringify(release)+';\n'));
 pkg.set('_routes.json',Buffer.from(JSON.stringify({version:1,include:['/*'],exclude:[]})));
 const forbidden=/@asset-|clinical-88s|clinical-cover|@example\.com|jclaw[.]offline|jclaw[.]catalog[.]offline|role:|data-do="role|示例账户|切换身份|[.]zip\b|review-be-report-|[A-Z]:[\\/](?:Users|agent)[\\/]|linxu[.]|[.]mp4\b|操作口令/i;
 for(const [key,bytes] of pkg){

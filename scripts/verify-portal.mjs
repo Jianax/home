@@ -5,7 +5,7 @@ import {resolve,sep} from 'node:path';
 import worker from '../release/pages/_worker.js';
 import {paths,extras} from '../portal/v2/static.mjs';
 import {order} from '../portal/v2/products.mjs';
-import {version} from '../release/pages/server/version.mjs';
+import {version,release} from '../release/pages/server/version.mjs';
 
 const dir=resolve('release/pages');
 const files=readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>resolve(f.parentPath,f.name).slice(dir.length+1).split(sep).join('/'));
@@ -17,6 +17,13 @@ const env={ASSETS:{fetch(req){
 }}};
 const get=async path=>worker.fetch(new Request('https://example.org'+path),env);
 assert.equal(version,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+assert.equal(release,JSON.parse(readFileSync('package.json','utf8')).version);
+assert.deepEqual(await (await get('/version.json')).json(),{revision:version,release});
+for(const path of ['login','session','admin/requests','admin/accounts','space/list','space/key','media/review/film/1/video']){
+ assert.equal((await get('/api/portal/'+path)).status,404,'Unbound environment must not serve '+path);
+}
+const noDatabase=await worker.fetch(new Request('https://www.jclaw.top/api/portal/catalog'),{...env,PORTAL_READY:'1'});
+assert.equal(noDatabase.status,503,'If enabled, the managed catalog must not republish withdrawn items after a binding failure.');
 const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.html','settings/link-policy.js','server/config-api.js','server/products.mjs','server/catalog-api.mjs','server/static.mjs','server/version.mjs',...paths.map(name=>'v2/'+name)]);
 for(const name of extras)validFiles.add(name);
 validFiles.add('private/panel.js');
@@ -28,6 +35,14 @@ assert.equal((await get('/api/portal/admin/panel.js')).status,404);
 for(const part of ['api','base','credentials','identity','administration','space','publishing'])validFiles.add('server/cloud/'+part+'.mjs');
 for(const id of order)validFiles.add('modules/'+id+'/manifest.mjs');
 assert.deepEqual(new Set(files),validFiles);
+for(const file of files.filter(name=>/\.(?:html|m?js|css|json)$/.test(name))){
+ assert.doesNotMatch(read(file),/@example\.test|本机演练|jclaw_isolated|lab:code|sample-r[23]|provisionOwner|\.sqlite\b|secret=|-----BEGIN .*PRIVATE KEY-----|\.scratch[\/\\]|[.]webm\b/i,'Unexpected private or test string in '+file);
+}
+for(const id of order){
+  assert.equal((await get('/modules/'+id+'/manifest.mjs')).status,404);
+  assert.equal((await get('/modules/'+id+'/detail.js')).status,200);
+  assert.equal((await get('/modules/'+id+'/style.css')).status,200);
+}
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){
  const r=await get(path);assert.equal(r.status,200);
  assert.match(r.headers.get('cache-control'),/\bno-transform\b/,'Unmodified portal HTML is required by the first-party script policy');
