@@ -13,7 +13,7 @@ def check(args):
     assert not folder.is_relative_to(Path(__file__).resolve().parents[1])
     folder.mkdir(exist_ok=True,parents=True)
     base=args.url.rstrip('/')
-    errors=[]; checks=[]; views={}; responses=[]; unexpected=[]
+    errors=[]; checks=[]; views={}; tv_beacons=[]; unexpected=[]
     def note(name):
         checks.append(name); print('OK',name,flush=True)
     with sync_playwright() as run:
@@ -25,7 +25,15 @@ def check(args):
             tab.set_default_timeout(6000)
             tab.on('pageerror',lambda e:errors.append(str(e)))
             tab.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' and not ('404' in msg.text and '/api/config' in msg.location.get('url','')) else None)
-            tab.on('request',lambda req:unexpected.append(req.url.split('?')[0]) if not req.url.startswith((base+'/', 'data:', 'blob:')) else None)
+            def observe(req):
+                if req.url.startswith((base+'/', 'data:', 'blob:')): return
+                # The existing TV has its own policy. A beacon in the portal still fails.
+                if (base=='https://www.jclaw.top' and tab.url==base+'/tv/' and
+                    req.resource_type=='script' and req.url.startswith('https://static.cloudflareinsights.com/beacon.min.js/')):
+                    tv_beacons.append('/tv/')
+                    return
+                unexpected.append(req.url.split('?')[0])
+            tab.on('request',observe)
             tab.goto(base+path,wait_until='domcontentloaded',timeout=30000)
             return tab
         tab=page_at()
@@ -41,6 +49,8 @@ def check(args):
         home_name('clinical')
         dark()
         assert tab.locator('.logo').count()==1
+        tab.locator('.logotype').evaluate('img=>img.decode()')
+        assert tab.locator('.logotype').evaluate('img=>img.complete && img.naturalWidth>0')
         assert tab.locator('.endorsement').inner_text()=='powered by pharmaxi'
         assert '临床研究产品目录' not in tab.locator('body').inner_text()
         assert tab.locator('.choices button').count()==8
@@ -174,7 +184,7 @@ def check(args):
         assert not errors,errors
         assert not unexpected,unexpected
         browser.close()
-    (folder/'summary.json').write_text(json.dumps(dict(checks=checks,root=base,views=views,errors=errors,unexpected=unexpected),indent=2,ensure_ascii=False),encoding='utf8')
+    (folder/'summary.json').write_text(json.dumps(dict(checks=checks,root=base,views=views,errors=errors,unexpected=unexpected,tv_beacons=tv_beacons),indent=2,ensure_ascii=False),encoding='utf8')
     print(len(checks),'groups passed.')
 if __name__=='__main__':
     cli=argparse.ArgumentParser()

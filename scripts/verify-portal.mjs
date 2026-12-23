@@ -20,7 +20,10 @@ const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.htm
 assert.deepEqual(new Set(files),validFiles);
 for(const path of ['/','/catalog','/modules/review','/modules/linxu']){
  const r=await get(path);assert.equal(r.status,200);
+ assert.match(r.headers.get('cache-control'),/\bno-transform\b/,'Unmodified portal HTML is required by the first-party script policy');
+ assert.match(r.headers.get('content-security-policy'),/script-src 'self';/);
  const html=await r.text();assert.ok(html.includes('data-theme="dark"'));assert.ok(html.includes(version));
+ assert.match(html,/<link rel="preload" as="image" href="\/v2\/assets\/wordmark.png"/);
  assert.ok(html.indexOf('theme-head.js')<html.indexOf('rel="stylesheet"'));
 }
 for(const name of paths) assert.equal((await get('/v2/'+name)).status,200,name);
@@ -35,6 +38,8 @@ for(const p of api.items){
   }
 }
 assert.match(await(await get('/tv/')).text(),/返回首页/);
+assert.doesNotMatch((await get('/tv/')).headers.get('cache-control'),/no-transform/);
+assert.doesNotMatch((await get('/v2/app.js')).headers.get('cache-control'),/no-transform/);
 assert.equal((await get('/api/config')).status,503,'TV fails closed when bindings are missing');
 assert.match(read('tv/index.html'),/JCLAW TV/);
 console.log('Verified Pages routes, access boundaries, dark bootstrap, independent TV,',files.length,'allowlisted files.');
