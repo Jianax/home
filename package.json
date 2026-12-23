@@ -1,1 +1,18 @@
-{"name":"jclaw-home","version":"0.1.0-site-import","private":true,"type":"module","scripts":{"build":"python3 scripts/build.py","test":"node --test tests/*.test.js","check":"npm test && python3 scripts/build.py && python3 scripts/verify.py","dev:pages":"wrangler pages dev dist"},"devDependencies":{"wrangler":"^4.133.0"}}
+{
+  "name": "jclaw-home",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm run build:tv && node scripts/build-portal.mjs",
+    "test": "node --test tests/*.test.js",
+    "check": "npm test && npm run build && node scripts/python.mjs scripts/verify.py && node scripts/verify-portal.mjs",
+    "dev:pages": "wrangler pages dev release/pages",
+    "start": "npm run dev:pages",
+    "build:tv": "node scripts/python.mjs scripts/build.py",
+    "prestart": "npm run build"
+  },
+  "devDependencies": {
+    "wrangler": "^4.133.0"
+  }
+}

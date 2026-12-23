@@ -1,0 +1,4 @@
+# Original recovered delivery assets are byte-pinned; do not rewrite them on checkout.
+archive/reuse/cinematic-original/assets/programmes/*.svg -text
+archive/reuse/cinematic-original/src/art/make_programs.py -text
+archive/reuse/cinematic-original/src/programme-metadata.js -text

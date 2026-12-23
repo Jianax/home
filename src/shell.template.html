@@ -17,10 +17,11 @@
       <div class="site-identity" id="siteIdentity"><img id="siteMark" alt=""><span><strong id="siteName"></strong><small id="siteScene"></small></span></div>
       <div class="power-wake" id="powerWake" hidden><button data-action="power">开启电视</button></div>
       <p id="canvasAlt" class="sr-only" aria-live="polite"></p>
+      <div id="configNotice" class="config-notice" hidden role="status"><span id="configMessage"></span><button data-action="retry-config">重试</button></div>
       <div id="menu" hidden>
         <section class="m-box" role="dialog" aria-modal="true" aria-labelledby="menuTitle" tabindex="-1">
           <div class="m-head"><strong id="menuTitle">MENU <em>节目与设置</em></strong><button data-action="close-menu" class="menu-close" aria-label="关闭菜单">×</button></div>
-          <div class="m-tabs" role="tablist"><button role="tab" data-tab="guide">频道</button><button role="tab" data-tab="pic">画面</button><button role="tab" data-tab="link">接入</button><button role="tab" data-tab="more">更多</button></div>
+          <div class="m-tabs" role="tablist" aria-label="节目与设置"><button id="tab-guide" role="tab" data-tab="guide" aria-controls="mBody">频道</button><button id="tab-pic" role="tab" data-tab="pic" aria-controls="mBody">画面</button><button id="tab-link" role="tab" data-tab="link" aria-controls="mBody">接入</button><button id="tab-more" role="tab" data-tab="more" aria-controls="mBody">更多</button></div>
           <div class="m-body" id="mBody" role="tabpanel"></div>
         </section>
       </div>
@@ -28,6 +29,6 @@
   </div>
 </main>
 
-<nav class="mobileDock" aria-label="移动端播放控制"><button data-action="power">电源</button><button data-action="channel-prev">CH −</button><button data-action="play" id="mobilePlay">暂停</button><button data-action="channel-next">CH +</button><button data-action="menu">更多</button></nav><div class="toast" id="toast" role="status"></div>
+<nav class="mobileDock" aria-label="移动端播放控制"><button data-action="power" aria-label="电视开关">开关</button><button data-action="channel-prev" aria-label="上一频道">CH −</button><button data-action="play" id="mobilePlay">暂停</button><button data-action="channel-next" aria-label="下一频道">CH +</button><button data-action="menu">设置</button></nav><div class="toast" id="toast" role="status"></div>
 
 <script>__SCRIPTS__</script></body></html>

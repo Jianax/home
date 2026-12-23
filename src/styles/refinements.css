@@ -25,3 +25,40 @@ body{font-family:var(--font)}button,input,select{font:inherit}button,a,input{tou
 @media(max-width:560px){#osd{top:13px;left:12px;max-width:66%;padding:6px 8px;gap:8px}#osd .number{font-size:21px}#osd .osd-name{font-size:11px}#osd .osd-note{font-size:9px}}
 
 #adminLogin{max-width:360px;margin:24px auto;display:grid;gap:12px}#adminLogin label{font-size:12px}#adminPassword{width:100%;min-height:42px;padding:8px 12px;border:1px solid #91a97d88;border-radius:4px;background:#ffffff0b;color:#f4f4e9;font:16px var(--font)}#adminLogin .m-act{margin:0}#adminLogin .m-act button{width:100%}
+/* Shared settings controls: readable text, consistent targets and explicit states. */
+.m-body{font-size:14px}
+.m-row input{font-size:14px;min-height:44px;border-radius:4px;color:#edf2e5}
+.m-row .m-nm{font-size:13px;color:#dce3d2}
+.m-row .m-ch{color:#aebe9d}
+.m-body input::placeholder{color:#a8b59b}
+.m-body input:focus{border-color:#a0c286;background:#ffffff0b}
+.m-tabs button,.menu-close,.m-tg,.m-act button,.program-buttons button{min-height:44px}
+.m-tabs button{font-size:13px}
+.menu-close{min-width:44px}
+.m-tg{min-width:64px;font:600 12px var(--font);letter-spacing:0;color:#b6c5a9;border-color:#91a97d66}
+.m-tg.on{background:#a0c28625;border-color:#a0c28688;color:#d0e3ba}
+.m-act button{font:600 13px var(--font);letter-spacing:0;background:#91a97d16;color:#dce8cc;border-color:#91a97d66}
+.m-pic{font-size:14px}
+.m-pic output{color:#d0e3ba}
+.m-guide{gap:12px;grid-template-columns:44px minmax(0,1fr) auto}
+.m-guide .number{height:44px}
+.m-guide strong{font-size:14px}
+.m-guide small,.menu-note,.menu-result{font-size:12px}
+.m-guide a,.guide-connect,.config-refresh{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;box-sizing:border-box;color:#d0e3ba;border:1px solid #93ad7766;border-radius:4px;background:#91a97d0e;font:13px var(--font);text-decoration:none}
+.m-body button:hover:not(:disabled),.m-guide a:hover{background:#91a97d25}
+button:disabled{cursor:default;opacity:.5}
+.m-body[aria-busy=true]{cursor:progress}
+.m-body[aria-busy=true] button:disabled{opacity:.7}
+.m-body select:focus-visible{outline:2px solid #87bd89;outline-offset:3px}
+.config-notice{position:absolute;z-index:60;left:16px;right:16px;bottom:16px;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 14px;border:1px solid #b4c49b66;border-radius:6px;background:#213726f2;color:#e4ecd9;font:13px/1.6 var(--font)}
+.config-notice button{flex:none;min-height:44px;min-width:64px;border:1px solid #a7be8a70;border-radius:4px;color:inherit;background:#83935422}
+@media(max-width:860px){.mobileDock button{min-height:44px}.toast{bottom:calc(82px + env(safe-area-inset-bottom))}}
+@media(max-width:560px){
+ .m-body{font-size:14px}.m-tabs button{font-size:12px;padding-inline:12px}
+ .m-row{grid-template-columns:27px minmax(0,1fr) 72px}.m-row .m-tg{width:72px;font-size:12px}
+ .m-row .m-nm{font-size:13px;overflow-wrap:anywhere}.m-row input{font-size:16px;min-height:44px}
+ .m-guide{grid-template-columns:44px minmax(0,1fr) auto;gap:8px}.m-guide strong{font-size:13px}
+ .m-guide small{font-size:11px}.m-guide a,.guide-connect{font-size:12px;padding-inline:9px}
+ .m-pic{font-size:13px}.m-act button{height:auto;min-height:44px}.menu-note{font-size:12px}
+ .config-notice{left:8px;right:8px;bottom:8px;padding:8px;font-size:12px}
+}

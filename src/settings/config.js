@@ -1,22 +1,9 @@
+import {validURL, normalizeChannelLinks} from './link-policy.js';
 const KEY = 'jclaw-s10-programmes-2';
 const defaultPicture = {scan:true,vig:true,bri:1,speed:1,autohide:true,autoplay:true,immersive:false};
 
-function validURL(raw){
-  if(!raw.trim())return '';
-  const u=new URL(raw.trim());
-  if(u.username||u.password)throw Error('地址中不能包含账号或密码');
-  const loop=['localhost','127.0.0.1','[::1]'].includes(u.hostname);
-  if(u.protocol!=='https:'&&!(u.protocol==='http:'&&loop))throw Error('请使用 HTTPS 或本机 HTTP 地址');
-  return u.href;
-}
-
 function normalizeLinks(links,channels){
-  if(!Array.isArray(links)||links.length!==channels.length)throw Error('频道配置数量不正确');
-  return links.map((link,i)=>{
-    const url=validURL(typeof link?.url==='string'?link.url:'');
-    if(link?.enabled&&!url)throw Error(channels[i].name+'：启用前请填写地址');
-    return {url,enabled:!!link?.enabled};
-  });
+  return normalizeChannelLinks(links,{count:channels.length,allowLocal:true,names:channels.map(ch=>ch.name)});
 }
 
 function createSettings(channels,storage){
@@ -39,6 +26,12 @@ function createSettings(channels,storage){
     draft:()=>config.links.map(link=>({...link})),
     changed:draft=>!!draft&&JSON.stringify(draft)!==JSON.stringify(config.links),
     validate:draft=>normalizeLinks(draft,channels),
+    commitLinks:draft=>{
+      const links=normalizeLinks(draft,channels);
+      try{storage.setItem(KEY,JSON.stringify({...config,links}));}
+      catch{throw Error('浏览器拒绝保存；修改仍保留在草稿中。');}
+      config.links=links;return links.map(link=>({...link}));
+    },
     saveLinks:draft=>{config.links=normalizeLinks(draft,channels);return config.links.map(link=>({...link}));},
     persist:()=>{try{storage.setItem(KEY,JSON.stringify(config));return true}catch(e){return false}}
   };

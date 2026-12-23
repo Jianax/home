@@ -8,7 +8,7 @@ async def main(args):
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True,**({'executable_path':shutil.which('chromium')} if shutil.which('chromium') else {}))
   page=await browser.new_page(viewport={'width':1440,'height':900});page.on('pageerror',lambda e:errors.append(str(e)))
-  await page.set_content((R/'dist/index.html').read_text(),wait_until='load');await page.wait_for_timeout(250)
+  await page.set_content((R/'dist/index.html').read_text(encoding='utf-8'),wait_until='load');await page.wait_for_timeout(250)
   assert 'S10' in await page.title();assert await page.locator('#screen').is_visible();results.append('page identity and visible TV')
   assert len(await page.evaluate('S10.modules()'))==7;results.append('seven website modules in actual player')
   a=await page.evaluate('S10.snapshot().elapsed');await page.wait_for_timeout(200);assert await page.evaluate('S10.snapshot().elapsed')>a;results.append('actual programme clock advances')
@@ -41,7 +41,7 @@ async def main(args):
   results.append('six additional responsive viewports remain visible without horizontal overflow')
   for path in sorted((R/'dist/previews').glob('*.html')):
    await page.close();page=await browser.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-   await page.set_viewport_size({'width':1000,'height':750});await page.set_content(path.read_text(),wait_until='load');await page.wait_for_timeout(120);await page.click('#play');before=await page.locator('#status').inner_text();await page.wait_for_timeout(180);assert await page.locator('#status').inner_text()==before;await page.locator('input[type=range]').fill('800');await page.dispatch_event('input[type=range]','input');assert '8.' in await page.locator('#status').inner_text() or await page.input_value('input[type=range]')=='800';results.append(path.stem+' independent preview pause and seek')
+   await page.set_viewport_size({'width':1000,'height':750});await page.set_content(path.read_text(encoding='utf-8'),wait_until='load');await page.wait_for_timeout(120);await page.click('#play');before=await page.locator('#status').inner_text();await page.wait_for_timeout(180);assert await page.locator('#status').inner_text()==before;await page.locator('input[type=range]').fill('800');await page.dispatch_event('input[type=range]','input');assert '8.' in await page.locator('#status').inner_text() or await page.input_value('input[type=range]')=='800';results.append(path.stem+' independent preview pause and seek')
   await browser.close()
  assert not errors,errors
  (args.artifacts/'interaction-results.json').write_text(json.dumps({'passed':results,'page_errors':errors},ensure_ascii=False,indent=2))

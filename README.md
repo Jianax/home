@@ -1,4 +1,24 @@
-# JCLAW Home · S10 节目式导航
+# jclaw · powered by pharmaxi
+
+[首页](https://www.jclaw.top/) · [全部产品](https://www.jclaw.top/catalog) · [JCLAW TV](https://www.jclaw.top/tv/)
+
+2.0 使用横向产品导航。选中条目只切换本站内容，选择明确的打开操作才进入业务站点。首页支持方向键、拖动和 Ctrl+K 搜索。首次使用深色主题，可手动更改或暂停背景。
+
+## 构建与验证
+
+使用 Node.js 22 或更新版本和 Python 3。执行 `npm run check` 验证、构建并核对公开文件。独立电视及其测试产物保留在 `dist/`。**Cloudflare Pages 发布目录为 `release/pages/`**，仅包含允许公开的页面、资源、路由和接口。
+
+本机安装仓库锁定的开发依赖后，执行 `npm start` 运行 Pages 本地环境。电视管理功能需要单独配置本机测试绑定。门户不使用电视口令验证身份。可以用 `python tests/site-browser.py --url http://127.0.0.1:8788 --artifacts <仓库外的目录>` 对本地站点检查导航与状态，端口以 Wrangler 实际输出为准。
+
+## 维护
+
+产品资料位于 `portal/v2/products.mjs`，界面与主题位于 `portal/v2/public/`。公开接口只提供产品介绍与可用的公开操作，待上线模块仅展示规划。真实的身份服务、内部文件和受限内容不随此包开放。编译后可在 `/version.json` 核对源码修订号。
+
+## 旧电视的历史说明
+
+以下沿用 S10 开发记录，仅用于核对原节目与历史构建。入口、部署目录和使用方式以上述 2.0 说明为准。
+
+### JCLAW Home · S10 节目式导航
 
 一个可以每天使用的TV工具导航。当前主界面使用S10大屏、薄奶油包边、机身换台旋钮、开关／暂停／设置三枚按键、七频道及屏内菜单，没有独立遥控器。每个网站独立开发动画，不扩成浏览器操作系统。
 

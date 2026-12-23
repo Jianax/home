@@ -1,4 +1,4 @@
-"""Compare the three unchanged programme channels; CH04-07 intentionally use no-signal scenes."""
+"""Compare unchanged CH02-03; CH01 is the reviewed new series and CH04-07 use no-signal scenes."""
 from pathlib import Path
 import asyncio, argparse, json, hashlib, shutil
 from playwright.async_api import async_playwright
@@ -12,12 +12,12 @@ async def main(args):
   pages=[await browser.new_page(viewport={'width':1440,'height':900}) for _ in range(2)]
   errors=[]
   for page in pages:page.on('pageerror',lambda e:errors.append(str(e)))
-  await pages[0].set_content(instrument((R/'baseline/s10-programme/S10-节目精修.html').read_text()),wait_until='load')
-  await pages[1].set_content(instrument((R/'dist/index.html').read_text()),wait_until='load')
+  await pages[0].set_content(instrument((R/'baseline/s10-programme/S10-节目精修.html').read_text(encoding='utf-8')),wait_until='load')
+  await pages[1].set_content(instrument((R/'dist/index.html').read_text(encoding='utf-8')),wait_until='load')
   results=[]
   for width,height,canvas_width,canvas_height in [(1440,900,1000,580),(390,844,390,750)]:
    for page in pages:await page.set_viewport_size({'width':width,'height':height});await page.evaluate('document.fonts.ready')
-   for ch,count in enumerate([6,3,3],1):
+   for ch,count in [(2,3),(3,3)]:
     for scene in range(count):
      for phase in [.05,.25,.55,.9]:
       hashes=[await page.evaluate('([ch,s,p,w,h])=>__seek(ch,s,p,w,h)',[ch,scene,phase,canvas_width,canvas_height]) for page in pages]

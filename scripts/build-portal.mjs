@@ -1,0 +1,49 @@
+// Assemble an allowlisted Pages site. Keep dist/ as the standalone TV regression fixture.
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,lstatSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {join,dirname,relative,resolve} from 'node:path';
+import {paths,tvReturn} from '../portal/v2/static.mjs';
+
+const base=fileURLToPath(new URL('../',import.meta.url));
+const out=join(base,'release','pages');
+const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:base,encoding:'utf8'}).trim();
+if(!/^[0-9a-f]{40}$/.test(revision))throw Error('Build requires a known commit');
+const pkg=new Map();
+function stage(src,dest,transform){
+  const data=readFileSync(join(base,src));
+  pkg.set(dest,transform?Buffer.from(transform(data.toString('utf8'))):data);
+}
+stage('portal/v2/public/index.html','index.html',text=>text.replace('<head>','<head>\n<meta name="jclaw-revision" content="'+revision+'">'));
+stage('dist/index.html','tv/index.html',html=>{
+  if(!html.includes('JCLAW TV')||!html.includes('<body>'))throw Error('Missing TV build');
+  return html.replace('<body>','<body>'+tvReturn);
+});
+for (const name of paths) stage('portal/v2/public/'+name,'v2/'+name);
+stage('portal/v2/edge.mjs','_worker.js');
+for(const name of ['products.mjs','catalog-api.mjs','static.mjs'])stage('portal/v2/'+name,'server/'+name);
+stage('src/server/config-api.js','server/config-api.js');
+stage('src/settings/link-policy.js','settings/link-policy.js');
+pkg.set('server/version.mjs',Buffer.from('export const version='+JSON.stringify(revision)+';\n'));
+pkg.set('_routes.json',Buffer.from(JSON.stringify({version:1,include:['/*'],exclude:[]})));
+const forbidden=/@asset-|clinical-88s|clinical-cover|@example\.com|jclaw[.]offline|jclaw[.]catalog[.]offline|role:|data-do="role|示例账户|切换身份|[.]zip\b|review-be-report-|[A-Z]:[\\/](?:Users|agent)[\\/]|linxu[.]|[.]mp4\b|操作口令/i;
+for(const [key,bytes] of pkg){
+  if(!/^[a-zA-Z0-9_/.-]+$/.test(key)||key.includes('..')||bytes.length>1_500_000)throw Error('Unrecognized public file '+key);
+  if(!key.endsWith('.png')&&forbidden.test(bytes.toString('utf8')))throw Error('Local-only reference in '+key);
+}
+mkdirSync(out,{recursive:true});
+function inspect(dir){
+  for(const entry of readdirSync(dir,{withFileTypes:true})){
+    const path=join(dir,entry.name);
+    if(entry.isSymbolicLink())throw Error('No symlinks under output');
+    if(entry.isDirectory())inspect(path);
+    else if(!pkg.has(relative(out,path).replaceAll('\\','/')))throw Error('Unexpected build artifact, not deploying: '+entry.name);
+  }
+}
+if(lstatSync(out).isSymbolicLink())throw Error('Unsafe output');
+inspect(out);
+for(const [name,bytes] of pkg){
+  const where=resolve(out,name);
+  mkdirSync(dirname(where),{recursive:true});writeFileSync(where,bytes);
+}
+console.log('Pages build',revision,':',pkg.size,'allowlisted files; no local media.');

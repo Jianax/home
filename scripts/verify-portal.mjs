@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {resolve,sep} from 'node:path';
+import worker from '../release/pages/_worker.js';
+import {paths} from '../portal/v2/static.mjs';
+import {version} from '../release/pages/server/version.mjs';
+
+const dir=resolve('release/pages');
+const files=readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>resolve(f.parentPath,f.name).slice(dir.length+1).split(sep).join('/'));
+const read=path=>readFileSync(resolve(dir,path),'utf8');
+const env={ASSETS:{fetch(req){
+  const file=new URL(req.url).pathname.slice(1);
+  const path=file.endsWith('/')||file===''?file+'index.html':file;
+  return files.includes(path)?new Response(readFileSync(resolve(dir,path))):new Response('Missing',{status:404});
+}}};
+const get=async path=>worker.fetch(new Request('https://example.org'+path),env);
+assert.equal(version,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+const validFiles=new Set(['_routes.json','_worker.js','index.html','tv/index.html','settings/link-policy.js','server/config-api.js','server/products.mjs','server/catalog-api.mjs','server/static.mjs','server/version.mjs',...paths.map(name=>'v2/'+name)]);
+assert.deepEqual(new Set(files),validFiles);
+for(const path of ['/','/catalog','/modules/review','/modules/linxu']){
+ const r=await get(path);assert.equal(r.status,200);
+ const html=await r.text();assert.ok(html.includes('data-theme="dark"'));assert.ok(html.includes(version));
+ assert.ok(html.indexOf('theme-head.js')<html.indexOf('rel="stylesheet"'));
+}
+for(const name of paths) assert.equal((await get('/v2/'+name)).status,200,name);
+for(const path of ['/missing','/modules/missing','/api/portal/admin','/api/portal/download/review','/admin','/media/clinical/local.mp4','/server/products.mjs','/_worker.js','/v2/admin.js'])assert.equal((await get(path)).status,404,path);
+const api=await(await get('/api/portal/catalog')).json();
+assert.equal(api.items.length,8);
+for(const p of api.items){
+  assert.ok(!p.canDownload&&!p.media.video&&!p.media.poster&&!p.media.image&&!p.media.captions);
+  if(['linxu','matrix','writing','ezctd'].includes(p.id)){
+    assert.equal(p.status,'planned');
+    assert.ok(!p.url&&!p.action&&!p.requestable&&!p.authorized);
+  }
+}
+assert.match(await(await get('/tv/')).text(),/返回首页/);
+assert.equal((await get('/api/config')).status,503,'TV fails closed when bindings are missing');
+assert.match(read('tv/index.html'),/JCLAW TV/);
+console.log('Verified Pages routes, access boundaries, dark bootstrap, independent TV,',files.length,'allowlisted files.');
