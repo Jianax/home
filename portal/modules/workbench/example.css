@@ -1,0 +1,16 @@
+@scope (.practice[data-case=workbench]){
+ .lab-grid.kinetics{grid-template-columns:minmax(0,1.62fr) minmax(290px,1fr)}
+ svg{width:100%;display:block;cursor:crosshair;margin:1em 0;overflow:visible}
+ svg text{fill:currentColor;font-size:14px}
+ .key-t,.key-r{display:inline-block;width:20px;border-top:3px solid var(--lab-accent);margin-right:6px;vertical-align:middle}
+ .key-r{border-top:3px dashed var(--lab-gold)}
+ .times{gap:5px}
+ .times button{padding:6px 9px}
+ table{width:100%;border-collapse:collapse;margin:9px 0 18px;font-size:.93em}
+ th,td{text-align:right;padding:6px;border-bottom:1px solid var(--lab-rule)}
+ th:first-child,td:first-child{text-align:left}
+ td button{padding:3px 7px}
+ .highlight{background:var(--lab-bg);color:var(--lab-accent)}
+ .lab-line strong:last-child{color:var(--lab-gold)}
+ @media(max-width:890px){.lab-grid.kinetics{grid-template-columns:1fr}}
+}

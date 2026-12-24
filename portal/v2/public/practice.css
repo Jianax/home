@@ -1,0 +1,57 @@
+/* Common presentation only. Each example's optional stylesheet is scoped to its host. */
+.practice{
+ --lab-accent:#086b59;--lab-gold:#ab4b26;--lab-rule:#cddbd7;--lab-bg:#f1f5f1;--lab-fg:#17324b;--lab-faint:#506374;--lab-on:#fff;
+ color:var(--lab-fg);font-size:clamp(14px,1.05vw,17px);line-height:1.55;font-variant-numeric:tabular-nums;min-width:0;
+}
+[data-theme=dark] .practice{
+ --lab-accent:#78edd7;--lab-gold:#ffc77c;--lab-rule:#315664;--lab-bg:#112f39;--lab-fg:#f3f9fa;--lab-faint:#bad1da;--lab-on:#082b2a;
+}
+.practice :is(h2,h3,p,small){margin:0;letter-spacing:normal}
+.practice h2,#more .practice h2{font-size:clamp(21px,1.85vw,30px);letter-spacing:-.028em;line-height:1.35}
+.practice h3{font-size:1.15em;line-height:1.5}
+.practice small{display:block;color:var(--lab-faint);font-size:.9em;line-height:1.6}
+.practice p{margin:.75em 0}
+.practice strong{color:var(--lab-accent)}
+.practice button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;border:1px solid var(--lab-rule);border-radius:8px;font-size:.93em;line-height:1.45;padding:.48em .91em;color:var(--lab-fg);background:transparent}
+.practice button:hover:enabled{border-color:var(--lab-accent);color:var(--lab-accent)}
+.practice button:disabled{opacity:.45}
+.practice button:is(.go,[aria-pressed=true]),.practice button:is(.go,[aria-pressed=true]):hover{background:var(--lab-accent);color:var(--lab-on);font-weight:650;border-color:transparent}
+.practice .lab-title,.practice .lab-line,.practice .lab-buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.practice .lab-title,.practice .lab-line{justify-content:space-between}
+.practice .lab-title{margin-bottom:18px}
+.practice .lab-title:last-child{margin-bottom:0}
+.practice .lab-buttons{gap:7px}
+.practice .lab-line{border-top:1px solid var(--lab-rule);padding:.8em 0}
+.practice .lab-line:last-child{padding-bottom:0}
+.practice .lab-grid{display:grid;grid-template-columns:minmax(240px, .82fr) minmax(0,1.18fr);gap:clamp(22px,3.4vw,58px);align-items:center}
+.practice .lab-grid>*{min-width:0}
+.practice .lab-surface{background:var(--lab-bg);border:1px solid var(--lab-rule);border-radius:15px;padding:clamp(18px,2vw,32px)}
+.navigator #lesson .practice{padding-top:1.35em}
+.navigator #lesson .lesson-head .action-link{margin-left:auto;color:var(--brand);display:inline-flex;align-items:center;font-weight:620;font-size:.9em;gap:.25em}
+.navigator #lesson .lesson-head .icon-button{margin-left:4px}
+.navigator #lesson .lesson-head{flex-wrap:wrap}
+.navigator #lesson{scroll-margin-top:0}
+.navigator #lesson:not([hidden]){margin-bottom:105px}
+.view-detail .product-lead{display:grid;grid-template-columns:minmax(0,.81fr) minmax(0,1.19fr);align-items:center;gap:6%;padding:3vh 0 7vh}
+.view-detail .product-lead h1{font-size:clamp(34px,3.7vw,64px);line-height:1.18;letter-spacing:-.045em;margin:.36em 0}
+.view-detail .product-lead p{font-size:clamp(16px,1.27vw,21px);line-height:1.8;color:var(--muted)}
+.view-detail .product-lead .visual{max-width:none}
+.view-detail .product-lead .actionbar{margin-top:24px;flex-wrap:wrap;gap:16px}
+.view-detail .product-lead .eyebrow{font-weight:600}
+.view-detail #product-task{padding:2em 0;border-top:1px solid var(--fine)}
+.view-detail #product-task>.eyebrow{margin-bottom:12px}
+.view-detail .head-return{display:flex;align-items:center;gap:.4em}
+.view-detail .practice .lab-surface{box-shadow:0 8px 24px #12333905}
+html[data-theme=light] body.view-detail{--canvas:#faf9f5;--paper:#fffefa;--ink:#17324b;--main:#176b56;--muted:#455966}
+html[data-theme=dark] body.view-detail{--canvas:#061d25;--paper:#0d2832}
+@media(max-width:850px){
+ .view-detail .product-lead,.practice .lab-grid{grid-template-columns:1fr;gap:24px}
+ .practice .lab-surface{padding:15px}
+ .navigator #lesson .lesson-head>span:not(.app-logo){display:none}
+}
+@media(max-width:500px){
+ .navigator #lesson .lesson-head .app-logo{display:none}
+ .navigator #lesson .lesson-head{gap:4px}
+ .practice .lab-title{gap:9px}
+ .view-detail .product-lead{padding-top:0}
+}

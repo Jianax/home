@@ -1,0 +1,10 @@
+@scope (.practice[data-case=clinical]){
+ .setting{display:grid;grid-template-columns:1fr auto;gap:4px;margin:14px 0}
+ .setting b{color:var(--lab-accent)}
+ .setting input{grid-column:1/-1;width:100%;accent-color:var(--lab-accent);cursor:pointer}
+ .period{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;margin:19px 0;font-size:.95em}
+ .period div{height:11px;border-radius:8px;overflow:hidden;background:var(--lab-rule)}
+ .period i{display:block;height:100%;background:var(--lab-accent);border-radius:inherit;transition:width .2s}
+ output{font-size:1.25em;font-weight:650}
+ .comparison{padding:14px 18px;border-left:3px solid var(--lab-accent);margin:18px 0;background:var(--lab-bg);line-height:1.8}
+}

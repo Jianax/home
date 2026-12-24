@@ -73,7 +73,7 @@ export function theme(){
 }
 export function mast(kind){
   const home=kind==='home',back=history.state?.source==='catalog'?'返回目录':'返回首页';
-  header.innerHTML='<div class="shell head-inner"><a class="logo" href="#home/'+S.current+'" aria-label="jclaw 首页">'+shortLogo+'</a>'+
+  header.innerHTML='<div class="shell head-inner"><a class="logo" href="/" aria-label="jclaw 首页">'+shortLogo+'</a>'+
   button('back',icon('left')+'<span>'+back+'</span>','head-return')+
   '<nav aria-label="主导航"><button type="button" class="search" data-do="search" aria-label="搜索产品">'+icon('search')+'<span>搜索产品</span><kbd>Ctrl K</kbd></button>'+
   '<a href="/tv/" class="tv" aria-label="JCLAW TV">'+icon('tv')+'</a>'+

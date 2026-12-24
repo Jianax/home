@@ -100,8 +100,8 @@ body:not(.still) .card:hover:before{opacity:1}
 .save-one .glyph{height:1.08em;width:1.08em;stroke-width:1.6}
 .save-one:hover{color:var(--brand);background:var(--low)}.save-one[aria-pressed=true] .glyph{color:var(--brand);fill:var(--brand)}
 .card h2{font-size:clamp(21px,1.97vw,33px);line-height:1.33;margin:.68em 0 .31em;letter-spacing:-.028em;white-space:nowrap;font-weight:705}
-.card[data-id="1"] h2{font-family:Arial,"Segoe UI",sans-serif;letter-spacing:-.012em}
-.card[data-id="7"] h2{font-size:clamp(17px,1.65vw,28px);line-height:1.58;letter-spacing:-.035em}
+.card[data-key="workbench"] h2{font-family:Arial,"Segoe UI",sans-serif;letter-spacing:-.012em}
+.card[data-key="writing"] h2{font-size:clamp(17px,1.65vw,28px);line-height:1.58;letter-spacing:-.035em}
 .card p{color:var(--body);font-size:1.02em;line-height:1.64;margin:0 0 1.25em;text-wrap:pretty}
 .actions{margin-top:auto;border-top:1px solid var(--strong-line);padding:.98em 0 0;gap:.6em;white-space:nowrap}
 .launch-tool{color:var(--brand);gap:.2em;font-weight:665;min-height:1.9em} .launch-tool .glyph{height:1em;width:1em;stroke-width:2.3;transition:transform .2s}
@@ -159,13 +159,13 @@ body:not(.still) .card:hover:before{opacity:1}
 }
 @media(min-width:1001px) and (max-width:1200px){
  body.navigator{--pad:17px;--gap:13px}.shell{width:93vw}.brand img{width:96px}
- .card h2{font-size:20px}.card[data-id="7"] h2{font-size:17px}
+ .card h2{font-size:20px}.card[data-key="writing"] h2{font-size:17px}
 }
 @media(max-width:1000px){
  body.navigator{--text:16px;--head:54px}.shell{width:92vw}#deck{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px}.card{min-height:222px}
  .hero-art{width:60%}.hero{height:180px}h1{font-size:4.6vw}
  nav{gap:15px}.utilities{margin-left:0}
- .walk{grid-template-columns:1fr;gap:20px}.card[data-id="7"] h2{font-size:21px}
+ .walk{grid-template-columns:1fr;gap:20px}.card[data-key="writing"] h2{font-size:21px}
 }
 @media(max-width:630px){
  body.navigator{--head:52px;--text:15px}html:has(body.navigator){scrollbar-gutter:auto}.brand img{width:88px}#saved .text{display:none}
@@ -216,7 +216,7 @@ nav{position:relative}
  .card h2{font-size:clamp(20px,1.88vw,31px)}
  .card .launch-tool{font-size:1.01em}
  .access{font-size:.86em}
- .card[data-id="7"] h2{font-size:clamp(17px,1.64vw,27px)}
+ .card[data-key="writing"] h2{font-size:clamp(17px,1.64vw,27px)}
  body:has(#lesson:not([hidden])) .landing{min-height:0}
  body:has(#lesson:not([hidden])) .landing:before{flex-basis:var(--start-gap,16px)}
  .landing:has(+ #lesson:not([hidden])):after{display:none}

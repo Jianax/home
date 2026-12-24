@@ -7,7 +7,7 @@ export function project(product,copy={},capability={}){
   const {id,kind,name,short,stage,keywords,steps,input,output,limit,edition}=product;
   const locked=planned.has(id)||product.status==='planned';
   const status=locked?'planned':product.status;
-  const result={id,kind,name,short,stage,keywords,steps,input,output,limit,edition,status,
+  const result={id,navigation:product.navigation,kind,name,short,stage,keywords,steps,input,output,limit,edition,status,
     summary:typeof copy.summary==='string' && copy.summary.trim()?copy.summary.trim():product.summary,
     requestable:!locked&&status==='member'&&capability.authorized!==true,
     authorized:!locked&&(status==='open'||capability.authorized===true),
