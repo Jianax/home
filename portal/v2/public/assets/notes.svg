@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 132" fill="none" aria-hidden="true">
+      <g stroke="#84e2d1" opacity=".17" stroke-width=".9">
+        <path id="jm-wave" d="M2 108C101 134 97 0 220 53S345 84 399 34"/>
+        <use href="#jm-wave" y="-7"/><use href="#jm-wave" y="-14"/><use href="#jm-wave" y="-21"/><use href="#jm-wave" y="7"/><use href="#jm-wave" y="14"/><use href="#jm-wave" y="21"/>
+      </g>
+      <g stroke="#173f40" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <ellipse cx="240" cy="113" rx="107" ry="8" stroke="none" fill="#84e2d1" opacity=".11"/>
+        <g transform="translate(189 17) rotate(-9 53 47)">
+          <rect x="-5" y="4" width="110" height="94" rx="7" fill="#299589"/>
+          <rect width="109" height="94" rx="6" fill="#fffcef"/>
+          <path d="M16 0V94M-5 15H7M-5 30H7M-5 45H7M-5 60H7M-5 75H7"/>
+          <path d="M28 16H59M28 24H75" stroke-width="3"/>
+          <path d="M28 38V77H95" stroke-width="1.8"/>
+          <path d="M29 74C42 71 36 38 50 38S55 65 92 66" stroke="#18887d" stroke-width="3"/>
+          <path d="M29 74C42 71 46 49 59 49S70 70 92 71" stroke="#e89835" stroke-width="3"/>
+          <path d="M86 0V23L93 17L99 23V0Z" fill="#ffb845"/>
+        </g>
+        <g transform="rotate(20 161 80)">
+          <path d="M151 42H170V98A9.5 9.5 0 0 1 151 98Z" fill="#fffcef"/>
+          <path d="M152 73Q157 69 161 73T169 73V98A8.5 8.5 0 0 1 152 98Z" fill="#f9b13d" stroke="none"/>
+          <rect x="147" y="34" width="27" height="12" rx="3" fill="#47baaa"/>
+          <path d="M151 58H158M151 65H156M151 72H158M156 83V96" stroke-width="1.9"/>
+        </g>
+        <g transform="rotate(-4 294 76)">
+          <path d="M308 88L335 113" stroke-width="13"/><path d="M308 88L335 113" stroke="#ffc759" stroke-width="7.5"/>
+          <circle cx="293" cy="74" r="24" fill="#37a898"/><circle cx="293" cy="74" r="18.3" fill="#fafff6"/>
+          <path d="M284 75L290 81L302 67" stroke-width="4" stroke="#147c71"/>
+        </g>
+        <path d="M125 54Q124 66 113 67Q124 68 125 80Q127 68 137 67Q127 65 125 54ZM325 18Q324 27 316 28Q324 29 325 38Q327 29 335 28Q327 27 325 18Z" stroke-width="1.6" fill="#ffce62"/>
+        <path d="M186 22L179 14M179 29L169 26M332 57L341 52" stroke="#84e2d1"/>
+      </g>
+    </svg>

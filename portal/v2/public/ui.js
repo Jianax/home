@@ -1,6 +1,7 @@
 export const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 export const root=$('#main'), header=$('#mast'), sheet=$('#modal');
 const glyphs={
+ bookmark:'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4.9Z',
  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
  box:'M4 4h16v16H4zM4 10h16M10 10v10', adjust:'M3 7h6m4 0h8M3 17h9m4 0h5M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM16 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
  log:'M3 5v6h6M4 10a8.4 8.4 0 1 1 2 8M12 7v5l3 2',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',chev:'m7 10 5 5 5-5',shield:'M12 2l8 3v6c0 6-8 11-8 11S4 17 4 11V5zM8 11l3 3 5-6',
@@ -62,7 +63,7 @@ export function theme(){
   const value=S.night?'dark':'light';
   document.documentElement.dataset.theme=value;
   document.documentElement.style.colorScheme=value;
-  $('meta[name=theme-color]').content=S.night?'#07121b':'#f7fcfc';
+  $('meta[name=theme-color]').content=S.night?'#07121b':'#faf9f5';
   for(const b of $$('#theme,#dialogTheme')){
     b.innerHTML=icon(S.night?'sun':'moon');
     b.title=S.night?'切换浅色模式':'切换深色模式';
@@ -81,11 +82,11 @@ export function mast(kind){
   '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name?.split('@')[0]||'申请')+'</span></button></nav></div>';
   header.classList.toggle('interior',!home);theme();
 }
-export function renderAction(id){
+export function renderAction(id,cls='primary'){
   const p=S.items[id];
   if(!p||p.status==='planned')return '';
-  if(p.url)return ext(p.url,p.action,'primary');
-  if(p.authorized&&p.capability)return button('work:'+id,p.capability+icon('right'),'primary');
-  if(p.requestable)return button('apply:'+id,(S.user?.owner?'预览申请':'申请使用')+icon('arrow'),'primary');
+  if(p.url)return ext(p.url,p.action,cls);
+  if(p.authorized&&p.capability)return button('work:'+id,p.capability+icon('right'),cls);
+  if(p.requestable)return button('apply:'+id,(S.user?.owner?'预览申请':'申请使用')+icon('arrow'),cls);
   return '';
 }

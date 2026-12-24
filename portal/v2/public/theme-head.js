@@ -4,5 +4,5 @@
   try { if(localStorage.getItem('jclaw.theme')==='light')value='light'; } catch {}
   document.documentElement.dataset.theme=value;
   document.documentElement.style.colorScheme=value;
-  document.querySelector('meta[name="theme-color"]').content=value==='dark'?'#07121b':'#f7fcfc';
+  document.querySelector('meta[name="theme-color"]').content=value==='dark'?'#07121b':'#faf9f5';
 })();

@@ -67,7 +67,7 @@ export async function selectItem(id,dir){
  pauseFilm();document.body.dataset.product=id;
  const stage=$('#stage');
  function closePrevious(){clearProduct();$('#more').replaceChildren();delete $('#more').dataset.loaded}
- $('.logo').href='#home/'+id;
+ $('.logo').href='/';
  closePrevious();const pending=p.status==='planned',info=p.edition||label(id);
  stage.innerHTML='<article class="slide"><div class="description"><div class="type">'+art(id)+'<span>'+esc(p.kind)+'</span><i></i><span class="'+(pending?'pending':'')+'">'+esc(info)+'</span></div>'+
  '<h1>'+esc(p.name)+'</h1><p>'+esc(p.summary)+'</p><div class="actionbar">'+

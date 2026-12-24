@@ -3,6 +3,7 @@ import {overview,step,selectItem} from './catalog.js';
 import {showProduct,clearProduct} from './story.js';
 import {search,directory} from './directory.js';
 import {showAccount,requestAccount,login,work,logout,accountRoute} from './account.js';
+import {navigation} from './home.js';
 import {monitor} from './client.js';
 
 // Keep a setup link out of the URL, history and catalog routes. No GET ever consumes an invitation.
@@ -66,6 +67,8 @@ async function route(){
     root.innerHTML='<section id="more" class="shell detail standalone" tabindex="-1"></section>';
     S.leave=clearProduct;await showProduct(id,true);
     if(scene!==generation)return;
+  }else if(!intro&&!(page==='home'&&exists(id))){
+    navigation();
   }else{
     overview();
     if(intro){
@@ -93,7 +96,7 @@ async function route(){
 }
 const commands={
   close:closeSheet,
-  back:()=>{if(history.state?.source==='catalog')history.back();else go('home/'+S.current,null,true)},
+  back:()=>{if(document.body.classList.contains('view-catalog'))go('',null,true);else if(history.state?.source==='catalog')history.back();else go('home/'+S.current,null,true)},
   directory:()=>go('catalog'),search,account:showAccount,apply:requestAccount,login,work,logout,
   theme:()=>{S.night=!S.night;writeValue('jclaw.theme',S.night?'dark':'light');theme()},
   jump:id=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:reduce.matches||S.still?'instant':'smooth'}),
@@ -115,7 +118,7 @@ document.addEventListener('click',e=>{
 });
 sheet.addEventListener('click',e=>{if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSheet()}});
 document.addEventListener('keydown',e=>{
-  if(!ready||e.isComposing||e.altKey)return;
+  if(e.defaultPrevented||!ready||e.isComposing||e.altKey)return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!sheet.open)search();return}
   if(sheet.open){
     const choices=$$('#results .result');
@@ -126,7 +129,7 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
-  if(document.body.matches('.inside,.reading')||e.ctrlKey||e.metaKey||e.target.closest('video,input,textarea,select,[contenteditable=true]'))return;
+  if(document.body.matches('.navigator,.inside,.reading')||e.ctrlKey||e.metaKey||e.target.closest('video,input,textarea,select,[contenteditable=true]'))return;
   if(['ArrowRight','ArrowLeft'].includes(e.key)){
     e.preventDefault();step(e.key==='ArrowRight'?1:-1);
     if(e.target.matches('[data-slide]'))$('.choices [data-slide="'+S.current+'"]')?.focus({preventScroll:true});
