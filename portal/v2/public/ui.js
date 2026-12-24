@@ -82,11 +82,12 @@ export function mast(kind){
   '<button type="button" data-do="account" class="apply" title="'+esc(S.user?.name||'申请')+'">'+(S.user?icon('user'):'')+'<span>'+esc(S.user?.name?.split('@')[0]||'申请')+'</span></button></nav></div>';
   header.classList.toggle('interior',!home);theme();
 }
-export function renderAction(id,cls='primary'){
+export function renderAction(id,cls='primary',format=null){
   const p=S.items[id];
   if(!p||p.status==='planned')return '';
-  if(p.url)return ext(p.url,p.action,cls);
-  if(p.authorized&&p.capability)return button('work:'+id,p.capability+icon('right'),cls);
-  if(p.requestable)return button('apply:'+id,(S.user?.owner?'预览申请':'申请使用')+icon('arrow'),cls);
+  const content=(title,glyph)=>format?format(esc(title),icon(glyph)):esc(title)+icon(glyph);
+  if(p.url)return '<a class="'+cls+'" href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer">'+content(p.action,'exit')+'</a>';
+  if(p.authorized&&p.capability)return button('work:'+id,content(p.capability,'right'),cls);
+  if(p.requestable)return button('apply:'+id,content(S.user?.owner?'预览申请':'申请使用','arrow'),cls);
   return '';
 }

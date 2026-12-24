@@ -1,7 +1,7 @@
 import {$,$$,S,root,art,icon,label,dialog,esc,mast} from './ui.js';
 
 const fold=x=>String(x??'').normalize('NFKC').toLowerCase().trim();
-function match(row,text){
+export function match(row,text){
   const corpus=fold([row.name,row.kind,row.short,row.stage,row.summary,row.keywords].join(' '));
   return fold(text).split(/\s+/).every(part=>corpus.includes(part));
 }
@@ -12,6 +12,7 @@ const none='<p class="nothing">没有找到匹配的产品。<button class="text
 
 let lastQuery='',lastGroup='全部';
 export function search(){
+  if(S.homeSearch)return S.homeSearch();
   dialog('搜索产品','<div class="search-field">'+icon('search')+'<input id="query" type="search" autocomplete="off" placeholder="输入产品名或用途" aria-label="搜索产品"></div><div class="filters" id="filters"></div><div id="results"></div>',true);
   const q=$('#query');let filter=lastGroup;q.value=lastQuery;
   const update=()=>{
